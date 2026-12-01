@@ -33,7 +33,7 @@
     "sass": "^1.71.1",
     "tree-kill": "^1.2.2",
     "typescript": "^5.3.3",
-    "unplugin-auto-import": "^0.17.5",
+    "unplugin-auto-import": "^21.1.0",
     "unplugin-vue-components": "^0.27.2",
     "vite": "^5.0.10",
     "vite-plugin-electron": "^0.28.0",
