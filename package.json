@@ -37,7 +37,7 @@
     "unplugin-vue-components": "^0.27.2",
     "vite": "^5.0.10",
     "vite-plugin-electron": "^0.28.0",
-    "vite-plugin-electron-renderer": "^0.14.5",
+    "vite-plugin-electron-renderer": "^1.0.0",
     "vite-plugin-style-import": "^2.0.0",
     "vite-plugin-windicss": "^1.9.3",
     "vue": "^3.4.1",
