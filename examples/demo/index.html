@@ -1,0 +1,339 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="light">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>electron-tabs · 库接入示例</title>
+  <!-- 方式 A：直接引库构建好的 CSS，宿主不需要装 Tailwind -->
+  <link rel="stylesheet" href="../../dist/styles.css" />
+  <style>
+    /* 下面全部是「宿主自己的样式」，库不参与 */
+    :root { color-scheme: light dark; }
+    html, body { height: 100%; margin: 0; }
+    body {
+      display: grid;
+      grid-template-rows: auto 1fr;
+      grid-template-columns: 1fr 340px;
+      grid-template-areas: "bar bar" "stage side";
+      font: 13px/1.5 system-ui, -apple-system, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+      background: #DDE1E9;
+      color: #242529;
+    }
+    [data-theme="dark"] body { background: #121418; color: #DCE0E5; }
+
+    .demo-bar {
+      grid-area: bar;
+      display: flex; align-items: center; gap: 16px;
+      padding: 8px 16px;
+      background: #FFFFFF;
+      border-bottom: 1px solid rgba(0, 0, 0, .08);
+    }
+    [data-theme="dark"] .demo-bar { background: #1B1E24; border-bottom-color: rgba(255, 255, 255, .08); }
+    .demo-bar h1 { font-size: 14px; font-weight: 600; margin: 0; }
+    .demo-bar .hint { font-size: 12px; opacity: .65; }
+    .demo-bar .spacer { flex: 1; }
+    .demo-group { display: flex; align-items: center; gap: 6px; font-size: 12px; }
+    .demo-seg { display: inline-flex; padding: 2px; border-radius: 8px; background: rgba(0, 0, 0, .06); }
+    [data-theme="dark"] .demo-seg { background: rgba(255, 255, 255, .08); }
+    .demo-seg button {
+      border: 0; background: none; cursor: pointer;
+      padding: 4px 10px; border-radius: 6px; font: inherit; color: inherit; opacity: .7;
+    }
+    .demo-seg button[aria-pressed="true"] { background: #FFFFFF; opacity: 1; box-shadow: 0 1px 2px rgba(0, 0, 0, .16); }
+    [data-theme="dark"] .demo-seg button[aria-pressed="true"] { background: #31363F; }
+    .demo-btn {
+      border: 1px solid rgba(0, 0, 0, .12); background: #FFFFFF; color: inherit;
+      border-radius: 8px; padding: 5px 10px; font: inherit; cursor: pointer;
+    }
+    [data-theme="dark"] .demo-btn { background: #31363F; border-color: rgba(255, 255, 255, .12); }
+    .demo-btn.primary { background: #4A63D8; border-color: #4A63D8; color: #FFFFFF; }
+
+    .demo-stage { grid-area: stage; position: relative; padding: 24px; overflow: auto; }
+    .demo-win {
+      position: absolute; inset: 24px;
+      display: flex; flex-direction: column;
+      border-radius: 12px; overflow: hidden;
+      background: #FAFAFA;
+      box-shadow: 0 0 0 1px rgba(0, 0, 0, .12), 0 18px 40px rgba(15, 23, 42, .16);
+    }
+    [data-theme="dark"] .demo-win { background: #282C33; box-shadow: 0 0 0 1px rgba(255, 255, 255, .1), 0 18px 40px rgba(0, 0, 0, .48); }
+    .demo-win.is-float { inset: auto; width: 520px; height: 340px; }
+    .demo-win et-tabs { flex: 1; min-height: 0; }
+
+    /* 窗口控制器占位：真实 Electron 里由系统绘制（trafficLightPosition / titleBarOverlay），
+       这里只是示意——同一时刻只显示一套 */
+    .demo-lights, .demo-caption { position: absolute; top: 0; height: 34px; display: none; align-items: center; gap: 8px; z-index: 2; }
+    .demo-lights { left: 14px; }
+    .demo-lights i { width: 12px; height: 12px; border-radius: 50%; display: block; }
+    .demo-lights i:nth-child(1) { background: #FF5F57; }
+    .demo-lights i:nth-child(2) { background: #FEBC2E; }
+    .demo-lights i:nth-child(3) { background: #28C840; }
+    .demo-caption { right: 12px; gap: 14px; font-size: 12px; opacity: .7; }
+    .demo-win[data-platform="mac"] .demo-lights { display: flex; }
+    .demo-win[data-platform="win"] .demo-caption { display: flex; }
+    /* 左侧布局没有顶部标签条，系统控制器那一行由宿主自己处理 */
+    .demo-win[data-layout="side"] .demo-lights,
+    .demo-win[data-layout="side"] .demo-caption { display: none; }
+
+    .demo-side {
+      grid-area: side; overflow: auto; padding: 16px;
+      background: #FFFFFF; border-left: 1px solid rgba(0, 0, 0, .08);
+      font-size: 12px;
+    }
+    [data-theme="dark"] .demo-side { background: #1B1E24; border-left-color: rgba(255, 255, 255, .08); }
+    .demo-side h2 { font-size: 11px; letter-spacing: .06em; text-transform: uppercase; opacity: .6; margin: 18px 0 8px; }
+    .demo-side h2:first-child { margin-top: 0; }
+    .demo-side pre {
+      margin: 0; padding: 10px; border-radius: 8px; overflow: auto; max-height: 260px;
+      background: rgba(0, 0, 0, .05); font: 11px/1.5 ui-monospace, Menlo, Consolas, monospace; white-space: pre-wrap;
+    }
+    [data-theme="dark"] .demo-side pre { background: rgba(255, 255, 255, .06); }
+    .demo-side .row { display: flex; flex-wrap: wrap; gap: 6px; }
+
+    /* 业务页面内容（宿主自己渲染，库只提供容器） */
+    .page { padding: 22px; max-width: 640px; }
+    .page h3 { margin: 0 0 2px; font-size: 18px; font-weight: 600; }
+    .page .url { font-size: 12px; opacity: .6; }
+    .page .card { margin-top: 16px; padding: 14px; border-radius: 10px; border: 1px solid rgba(0, 0, 0, .1); }
+    [data-theme="dark"] .page .card { border-color: rgba(255, 255, 255, .12); }
+    .page .row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+    .demo-toast {
+      position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%);
+      padding: 8px 14px; border-radius: 999px; background: #242529; color: #FFFFFF; font-size: 12px;
+      opacity: 0; transition: opacity 160ms; pointer-events: none; z-index: 99;
+    }
+    .demo-toast.show { opacity: .92; }
+  </style>
+</head>
+<body>
+  <header class="demo-bar">
+    <h1>electron-tabs · 库接入示例</h1>
+    <span class="hint">自定义元素 + Tailwind 构建产物 · 不绑定宿主框架</span>
+    <span class="spacer"></span>
+    <span class="demo-group">平台
+      <span class="demo-seg" id="seg-platform">
+        <button data-v="mac">macOS</button><button data-v="win">Windows</button>
+      </span>
+    </span>
+    <span class="demo-group">布局
+      <span class="demo-seg" id="seg-layout">
+        <button data-v="top">顶部 Tab</button><button data-v="side">左侧 Tab</button>
+      </span>
+    </span>
+    <span class="demo-group">主题
+      <span class="demo-seg" id="seg-theme">
+        <button data-v="light">浅色</button><button data-v="dark">深色</button>
+      </span>
+    </span>
+  </header>
+
+  <main class="demo-stage" id="stage">
+    <div class="demo-win" id="win" data-platform="win">
+      <div class="demo-lights" aria-hidden="true"><i></i><i></i><i></i></div>
+      <div class="demo-caption" aria-hidden="true"><span>─</span><span>□</span><span>✕</span></div>
+      <et-tabs id="tabs"></et-tabs>
+    </div>
+  </main>
+
+  <aside class="demo-side">
+    <h2>操作</h2>
+    <div class="row">
+      <button class="demo-btn primary" id="btn-new">新建 Tab</button>
+      <button class="demo-btn" id="btn-bulk">一键 50 个</button>
+      <button class="demo-btn" id="btn-loading">Loading</button>
+      <button class="demo-btn" id="btn-progress">进度条</button>
+      <button class="demo-btn" id="btn-badge">数字提醒</button>
+      <button class="demo-btn" id="btn-pin">固定 / 取消</button>
+      <button class="demo-btn" id="btn-close">关闭当前</button>
+      <button class="demo-btn" id="btn-ai">让 AI 打开「首页」</button>
+    </div>
+    <h2>AI 视图 · describe()</h2>
+    <pre id="ai-describe"></pre>
+    <h2>工具清单 · getManifest()</h2>
+    <pre id="ai-manifest"></pre>
+    <h2>事件流 · createEventLog()</h2>
+    <pre id="ai-events"></pre>
+  </aside>
+
+  <div class="demo-toast" id="toast"></div>
+
+  <script type="module">
+    import '../../dist/define.js'
+    import { TabsStore, describe, getManifest, exec, createEventLog } from '../../dist/index.js'
+
+    const PAGES = [
+      { url: '/home', title: '首页', icon: '🏠', pinned: true },
+      { url: '/docs', title: '文档', icon: '📘' },
+      { url: '/settings', title: '设置', icon: '⚙️' },
+      { url: '/logs', title: '日志', icon: '📄' },
+      { url: '/users', title: '用户', icon: '👥' },
+    ]
+
+    /* ---------- 状态 ---------- */
+    const store = new TabsStore({ tabs: PAGES })
+    const el = document.getElementById('tabs')
+
+    const log = createEventLog(store, { limit: 12 })
+
+    /* ---------- 内容区：库只给容器，业务内容由宿主渲染 ---------- */
+    const renderPage = (tab) => `
+      <div class="page">
+        <h3>${tab.icon ?? ''} ${tab.title}</h3>
+        <div class="url">${tab.url ?? ''}</div>
+        <div class="card">
+          <b>页面内跳转</b>（已打开则复用）：点下面的链接，若该 URL 已在任一 Tab 打开 → 直接切换过去。
+          <div class="row">
+            ${PAGES.map((p) => `<button class="demo-btn" data-goto="${p.url}">${p.icon} ${p.title}</button>`).join('')}
+          </div>
+        </div>
+      </div>`
+
+    el.addEventListener('et-content', (e) => {
+      const { tabId, container } = e.detail
+      const tab = store.getTab(tabId)
+      if (tab) container.innerHTML = renderPage(tab)
+    })
+
+    el.addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-goto]')
+      if (btn) store.goto(btn.dataset.goto, { title: PAGES.find((p) => p.url === btn.dataset.goto)?.title })
+    })
+
+    /* 新建标签：库只发事件，内容由宿主决定 */
+    el.addEventListener('tab-new', () => {
+      const n = store.getSnapshot().order.length + 1
+      store.open({ url: `/page-${n}`, title: `页面 ${n}`, icon: '🗂️' })
+    })
+
+    /* 监听器就绪后再挂 store —— 首次渲染就会派发 et-content */
+    el.store = store
+    el.options = { animate: true }
+
+    /* ---------- 窗口控制器留白：把系统控制器那一段让出来 ---------- */
+    const applyInsets = () => {
+      const root = el.querySelector('.et-root')
+      if (!root) return
+      const top = root.getBoundingClientRect().top
+      const strips = [...el.querySelectorAll('.et-strip')].filter(
+        (s) => Math.abs(s.getBoundingClientRect().top - top) < 2,
+      )
+      for (const s of el.querySelectorAll('.et-strip')) {
+        s.style.removeProperty('--et-strip-inset-left')
+        s.style.removeProperty('--et-strip-inset-right')
+      }
+      if (!strips.length) return
+      const platform = document.getElementById('win').dataset.platform
+      if (platform === 'mac') strips[0].style.setProperty('--et-strip-inset-left', '78px')
+      else strips[strips.length - 1].style.setProperty('--et-strip-inset-right', '138px')
+    }
+
+    /* ---------- 拖出窗口：宿主决定怎么处理 ---------- */
+    const stage = document.getElementById('stage')
+    let floatCount = 0
+    store.on('tear-off', ({ tabId, tab, x, y }) => {
+      const win = document.createElement('div')
+      win.className = 'demo-win is-float'
+      win.dataset.platform = document.getElementById('win').dataset.platform
+      win.style.left = `${Math.max(24, x - 260)}px`
+      win.style.top = `${Math.max(24, y - 40)}px`
+      win.innerHTML = '<et-tabs></et-tabs>'
+      stage.appendChild(win)
+
+      const next = new TabsStore({ tabs: [tab] })
+      const nextEl = win.querySelector('et-tabs')
+      nextEl.addEventListener('et-content', (e) => {
+        const t = next.getTab(e.detail.tabId)
+        if (t) e.detail.container.innerHTML = renderPage(t)
+      })
+      nextEl.addEventListener('tab-new', () => next.open({ url: '/new', title: '新页面', icon: '🗂️' }))
+      nextEl.store = next
+      nextEl.options = { animate: true }
+      store.detach(tabId) // 新窗口已接管，本窗口移除且不发 tab-close
+      floatCount += 1
+      toast(`已创建新窗口（${floatCount}）`)
+    })
+
+    /* ---------- 侧栏：AI 视图 ---------- */
+    const $ = (id) => document.getElementById(id)
+    const paint = () => {
+      $('ai-describe').textContent = describe(store)
+      $('ai-manifest').textContent = getManifest().commands.map((c) => `${c.type}  —  ${c.description}`).join('\n')
+      $('ai-events').textContent = log.entries.map((e) => `rev ${e.rev}  ${e.type}  ${e.summary ?? ''}`).join('\n') || '（暂无事件）'
+    }
+    store.subscribe(() => { paint(); requestAnimationFrame(applyInsets) })
+    window.addEventListener('resize', () => requestAnimationFrame(applyInsets))
+
+    /* ---------- 工具栏 ---------- */
+    const toast = (msg) => {
+      const t = $('toast')
+      t.textContent = msg
+      t.classList.add('show')
+      clearTimeout(toast.timer)
+      toast.timer = setTimeout(() => t.classList.remove('show'), 1600)
+    }
+
+    const findPane = (node, id) => {
+      if (node.type === 'pane') return node.id === id ? node : null
+      return findPane(node.a, id) ?? findPane(node.b, id)
+    }
+
+    const activeTab = () => {
+      const s = store.getSnapshot()
+      const pane = s.activePaneId ? findPane(s.root, s.activePaneId) : null
+      const id = pane?.activeId ?? null
+      return id ? store.getTab(id) : undefined
+    }
+
+    $('btn-new').onclick = () => {
+      const n = store.getSnapshot().order.length + 1
+      store.open({ url: `/page-${n}`, title: `页面 ${n}`, icon: '🗂️' })
+    }
+    $('btn-bulk').onclick = () => {
+      const t0 = performance.now()
+      for (let i = 1; i <= 50; i += 1) store.open({ url: `/bulk-${i}`, title: `批量 ${i}`, icon: '📄', activate: i === 50 })
+      toast(`已创建 50 个 Tab，耗时 ${(performance.now() - t0).toFixed(1)}ms`)
+    }
+    $('btn-loading').onclick = () => { const t = activeTab(); if (t) store.update(t.id, { loading: !t.loading }) }
+    $('btn-progress').onclick = () => {
+      const t = activeTab()
+      if (!t) return
+      const next = t.progress == null ? 0.2 : t.progress >= 1 ? null : Math.min(1, t.progress + 0.2)
+      store.update(t.id, { progress: next })
+    }
+    $('btn-badge').onclick = () => {
+      const t = activeTab()
+      if (!t) return
+      const n = t.badge?.type === 'count' ? (t.badge.n ?? 0) + 1 : 1
+      store.update(t.id, { badge: n > 3 ? { type: 'dot' } : { type: 'count', n } })
+    }
+    $('btn-pin').onclick = () => { const t = activeTab(); if (t) store.update(t.id, { pinned: !t.pinned }) }
+    $('btn-close').onclick = () => { const t = activeTab(); if (t) store.close(t.id, 'user') }
+    $('btn-ai').onclick = () => {
+      const res = exec(store, { type: 'goto', url: '/home', title: '首页' })
+      toast(res.ok ? `AI 执行成功（rev ${res.rev}）` : `AI 执行失败：${res.error}`)
+    }
+
+    const bindSeg = (id, onPick) => {
+      const box = $(id)
+      const apply = (v) => {
+        for (const b of box.querySelectorAll('button')) b.setAttribute('aria-pressed', String(b.dataset.v === v))
+        onPick(v)
+      }
+      box.addEventListener('click', (e) => {
+        const b = e.target.closest('button')
+        if (b) apply(b.dataset.v)
+      })
+      return apply
+    }
+    bindSeg('seg-platform', (v) => { $('win').dataset.platform = v; applyInsets() })('win')
+    bindSeg('seg-layout', (v) => { $('win').dataset.layout = v; store.setLayout(v); applyInsets() })('top')
+    bindSeg('seg-theme', (v) => { document.documentElement.dataset.theme = v })('light')
+
+    paint()
+    requestAnimationFrame(applyInsets)
+
+    // 便于在控制台 / 自动化里检查
+    window.__tabs = { store, el, describe, getManifest, exec }
+  </script>
+</body>
+</html>

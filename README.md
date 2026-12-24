@@ -1,89 +1,225 @@
 # electron-tabs
 
-基于`electron-vite-vue`模板开发的electron多标签页应用Demo
+框架无关、AI 友好的多标签 + 分屏 UI 库。标准自定义元素（Light DOM）+ Tailwind CSS 构建产物，
+可以直接用在 Electron、Vue、React、Svelte 或纯 HTML 里——**宿主框架不限，库本身零运行时依赖**。
 
-## 预期效果
-类似Chrome浏览器，不同页面对应一个单独的tab页，可自由切换。并且支持拖拽排序、拖拽新建窗口
+> 包名当前为占位名 `@gws0920/electron-tabs`（npm 上的 `electron-tabs` 已被占用），发布前请确认最终包名。
 
-## Preview
-![Gif预览](docs/preview.gif)
+## 特性
 
-## Setup
+| 能力 | 说明 |
+|---|---|
+| 拖拽排序 | 标签条内拖动，插入指示线 + FLIP 动画 |
+| 拖出成新窗口 | 指针离开所有面板且超过阈值 → `tear-off` 事件，Electron 侧由主进程开新窗口 |
+| 拖入自动分屏 | 拖到内容区边缘（默认 28px 命中区）→ 自动左右 / 上下分屏，支持无限嵌套 |
+| 标签状态 | 标题、图标、loading 转圈、进度条、红点 / 数字提醒、固定（pinned）、closable |
+| 两种布局 | 顶部（可与系统「关闭 / 最小化」同一行）/ 左侧（Chrome 侧栏式） |
+| 已打开则复用 | `store.goto(url)`：URL 已在任一面板打开 → 直接切换过去，不新建 |
+| 完全可定制 | `--et-*` CSS 变量（颜色 / 字体 / 圆角 / 尺寸 / 动效）、`classNames` 追加、`renderers` 重绘 |
+| AI Native | 纯 JSON 快照 + 单调 `rev` + 语义化事件 + `exec(store, command)` 单入口 + `getManifest()` JSON Schema |
+| 主题 | 浅色 / 深色（`data-theme`），对比度满足 WCAG AA |
+| 动效 | 排序 / 入场 / 关闭 / 分屏均有过渡；系统开启「减弱动态效果」时自动降级 |
+| Electron 集成 | 主进程窗口管理器 + preload 白名单桥接（不需要 `nodeIntegration`） |
+
+## 安装
+
 ```bash
-npm install
-npm run dev
+npm i @gws0920/electron-tabs
 ```
 
-## 实现方式
-利用BrowserView相对与父级定位特性，在一个BrowserWindow窗口中添加多个BrowserView，通过控制不同BrowserView的显示/隐藏，来实现Tab页切换。
+## 最小用法
 
-> BrowserView 被用来让 BrowserWindow 嵌入更多的 web 内容。 它就像一个子窗口，除了它的位置是相对于父窗口。 这意味着可以替代webview标签.
-```js
-const win = new BrowserWindow({ width: 800, height: 600 })
+```html
+<link rel="stylesheet" href="node_modules/@gws0920/electron-tabs/dist/styles.css" />
+<et-tabs id="tabs" style="height: 100vh"></et-tabs>
 
-const view = new BrowserView()
-win.setBrowserView(view)
-view.setBounds({ x: 0, y: 0, width: 300, height: 300 })
-view.webContents.loadURL('https://electronjs.org')
+<script type="module">
+  import '@gws0920/electron-tabs/define'          // 注册 <et-tabs> / <et-tab-bar>
+  import { TabsStore } from '@gws0920/electron-tabs'
+
+  const store = new TabsStore({ tabs: [{ title: '首页', url: '/home' }] })
+  const el = document.getElementById('tabs')
+
+  // 先挂监听，再挂 store（首次渲染就会派发 et-content）
+  el.addEventListener('et-content', (e) => {
+    e.detail.container.textContent = `页面 ${e.detail.tabId}`
+  })
+  el.store = store
+</script>
 ```
-## 使用说明
-### 添加Tab页、显示Loading、显示进度条、更新Tab内容
+
+三件事就够：**引 CSS → 建 store → 挂到 `<et-tabs>`**。
+
+- 宿主只要给 `<et-tabs>` 一个尺寸（`height: 100%` / `flex: 1` / 固定高度），根节点会自动铺满。
+- 库**不接管业务内容**：内容区只是容器，宿主通过 `et-content` 事件往里写。
+- 点「+」时库只发 `tab-new` 事件，新标签的 url / title 由宿主决定。
+
+完整可运行示例见 [`examples/demo/index.html`](examples/demo/index.html)（先 `npm run build`，再用任意静态服务器打开）。
+
+## 两种 CSS 接入方式
+
+| 方式 | 做法 | 适用 |
+|---|---|---|
+| A · 预编译 | `import '@gws0920/electron-tabs/styles.css'`（约 13 KB，gzip 约 3.7 KB） | 宿主没用 Tailwind |
+| B · 源码 | 在宿主 Tailwind v4 入口里 `@import "@gws0920/electron-tabs/tailwind.css";` | 宿主已在用 Tailwind v4，可共享主题 |
+
+两种方式都**不含 preflight**、不写 `@apply`、不占用 `--font-sans` 等 Tailwind 默认命名空间，不会污染宿主。详见 [docs/THEMING.md](docs/THEMING.md)。
+
+## 状态与命令
+
+`TabsStore` 是唯一状态源，所有变更都走它；DOM 只是它的渲染。
+
 ```ts
-import { createTab, updateTabSate, updateTabs } from "@/components/PageTabs/utils";
-
-// 创建tab页
-createTab(path)
-
-// 显示Loading
-updateTabSate({loading: true})
-
-// 显示进度条(显示进度条时，必须设置loading: true)
-updateTabSate({progress: 0.5, loading: true})
-
-// 更新Tab内容, 一般用于view路由变化后，更新tab标题及图标
-router.push('/Home').then(() => updateTabs())
+const store = new TabsStore({
+  layout: 'top',                       // 'top' | 'side'
+  tabs: [{ title: '首页', url: '/home', pinned: true }],
+  dedupe: { ignoreHash: true },        // 或 false 关闭 / 或 (url, tab) => key | null
+  maxTabsPerPane: 20,                  // 超出丢弃最旧的非固定标签
+})
 ```
 
-### Tab 标题及图标说明
-通过url参数、route.meta、route.name等属性，自动生成tab标题及图标（按优先级排序）：
-1. `route.query.title`
-2. `route.query.name`
-3. `route.meta.title`
-4. `route.path`
+| 分类 | API |
+|---|---|
+| 读 | `getSnapshot()` `getTab(id)` `getPane(id)` `findTabByUrl(url)` `locate(id)` `toJSON()` |
+| 订阅 | `subscribe(fn)` `on(type, fn)` `off(type, fn)` |
+| 标签 | `open(input)` `close(id, reason?)` `closeOthers(id)` `closeAll(paneId?)` `activate(id)` `update(id, patch)` `goto(url, input?)` |
+| 布局 | `move({tabId, paneId?, index?})` `split({paneId, edge, tabId, ratio?})` `closePane(id)` `setRatio(splitId, ratio)` `setLayout(layout)` |
+| 跨窗口 | `requestTearOff(id, x, y)` `detach(id)` `restore(snapshot)` |
+
+所有写操作**永不抛异常**：非法输入返回 `false` / `null` / `''`，状态保持不变，`rev` 不递增。
+
+### 分屏模型
+
+递归二叉树：`pane = { type:'pane', id, tabs, activeId }`，`split = { type:'split', id, dir:'row'|'col', ratio, a, b }`。
+每次写入后都会跑一遍 `normalizeTree`，保证不变量：
+
+- 标签 id 全局唯一，`pane.activeId` 合法；
+- 不存在空面板（关掉最后一个标签，面板自动回收）；
+- 不存在只有一个孩子的 split（自动折叠）；
+- 根节点至少一个面板。
+
+因此 `split()` 必须给出要移到新面板的 `tabId`，且源面板不能只剩一个标签——否则返回 `null`。
+
+### 事件
+
+| 事件 | 载荷 |
+|---|---|
+| `change` | `{ snapshot, reason }` |
+| `tab-open` / `tab-close` / `tab-activate` / `tab-update` / `tab-move` | 见 `src/types.ts` |
+| `pane-split` / `pane-remove` / `pane-resize` / `pane-activate` | 分屏生命周期 |
+| `layout-change` | `{ layout, prev }` |
+| `tear-off` | `{ tabId, tab, x, y }` —— 请求宿主开新窗口，库不改状态 |
+
+DOM 侧另有 `et-content`（`{ paneId, tabId, container }`）与 `tab-new`（`{ paneId }`）。
+
+## 自定义 UI
+
 ```ts
-// path 是BrowserView的路由地址，如：/Home
-// view.webContents.getURL().replace((app.isPackaged ? INDEX_HTML : ROOT_URL) + '/#', '')
-const path = '/Home'
-const route = router.resolve(path)
-const { title, name } = route.query
-return {
-  ...item,
-  title: !path && loading ? '加载中...' : (title || name || route?.meta?.title || path) as string,
-  icon: route.meta?.icon
+el.options = {
+  animate: true,
+  classNames: { tab: 'rounded-none', badge: 'font-mono' },   // 追加到库自带类名之后
+  renderers: {
+    icon: ({ tab, size }) => `<img src="${tab.icon}" width="${size}">`,
+    empty: () => '这里还没有标签',
+  },
 }
 ```
-Routes示例
+
+- **颜色 / 字体 / 圆角 / 尺寸 / 动效**：覆盖 `--et-*` CSS 变量（`--et-strip` `--et-accent` `--et-radius` `--et-font` `--et-strip-height` …），完整清单与深浅色取值见 [docs/THEMING.md](docs/THEMING.md)。
+- **类名**：`classNames` 是**追加**语义，不是替换——库的结构钩子（`.et-*`）负责分隔线、焦点环、spinner、进度条、命中区，整体替换会让这些能力失效；要彻底换皮请改变量或用 `renderers`。
+- **主题**：`document.documentElement.dataset.theme = 'dark'`（或给 `<et-tabs>` 加 `data-theme`）。
+- **布局**：`store.setLayout('side')`，或直接给元素加 `layout="side"`。
+- **与系统窗口控制器同一行**：把控制器那一段让出来即可——macOS 设 `--et-strip-inset-left`（配合 `trafficLightPosition`），Windows 设 `--et-strip-inset-right`（配合 `titleBarOverlay`）。
+
+## Electron 集成
+
+主进程（`electron/main`）：
+
 ```ts
-import { RouteRecordRaw } from 'vue-router';
-import UserPage from '../pages/User.vue';
-import { User } from '@vicons/carbon';
+import { BrowserWindow } from 'electron'
+import { createTabsWindowManager } from '@gws0920/electron-tabs/electron/main'
 
-const routes: RouteRecordRaw[] = [
-  { 
-    path: '/User', 
-    component: UserPage, 
-    meta: { title: 'User页', icon: shallowRef(User) }
-  },
-]
-
-export default routes
+const tabs = createTabsWindowManager({
+  createWindow: ({ tab, x, y }) => new BrowserWindow({
+    width: 960, height: 640, x, y,
+    titleBarStyle: 'hidden',
+    trafficLightPosition: { x: 14, y: 11 },
+    webPreferences: { preload: preloadPath, contextIsolation: true },
+  }),
+  onWindowClosed: ({ tabs: orphanTabs }) => { /* 把标签交还给主窗口 */ },
+})
+tabs.registerWindow(mainWindow)
 ```
 
-## TODO:
-- [ ] tab拖拽排序
-- [ ] 拖拽tab到窗口外，新建一个窗口
-- [ ] 拖拽tab到另一个窗口的tab上，移动view
-- [x] 根据路由自动生成tab标题及图标
-- [x] Tab Loading状态
-- [x] Tab 进度条
-- [x] 基于Route自动显示Tab标题及图标
+preload（`electron/preload`）：
+
+```ts
+import { exposeTabsBridge } from '@gws0920/electron-tabs/electron/preload'
+exposeTabsBridge()   // window.electronTabs（只暴露白名单通道，不暴露 ipcRenderer）
+```
+
+渲染进程：
+
+```ts
+const bridge = window.electronTabs
+store.on('tear-off', ({ tabId, tab, x, y }) => bridge.tearOff({ tabId, tab, x, y }))
+store.subscribe((snapshot) => bridge.reportState(snapshot))
+const { snapshot, tabs } = await bridge.requestState()   // 新窗口接管标签 / 重载后恢复
+```
+
+安全性：payload 先结构校验、再 JSON 净化（丢弃函数 / getter / 循环引用）、最后深冻结；非法输入返回 `{ ok:false, error }`，不抛异常。不需要 `nodeIntegration: true` 或 `contextIsolation: false`。
+
+## AI 接入
+
+```ts
+import { getManifest, exec, describe, getState, createEventLog } from '@gws0920/electron-tabs/ai'
+
+getManifest()                                   // 命令 / 事件 / 状态的 JSON Schema
+exec(store, { type: 'open', url: '/docs' })     // 单入口，永不抛异常，返回 { ok, data?, error?, rev }
+describe(store)                                 // 给模型看的确定性自然语言摘要
+getState(store)                                 // 深冻结的纯 JSON 快照
+const log = createEventLog(store, { limit: 50 }) // { entries, dispose() }
+```
+
+- 状态是纯 JSON：id 确定可读（`t1` / `p1` / `s1`，不依赖随机数），`rev` 单调递增，失败操作不递增。
+- 19 条命令覆盖 open / close / activate / update / set-title / set-loading / set-progress / set-badge / set-pinned / move / split / close-pane / resize / set-layout / goto / tear-off / get-state 等。
+- 完整说明与工具注册示例见 [docs/AI.md](docs/AI.md)。
+
+## 快捷键
+
+`Ctrl/⌘ + T` 新建（发 `tab-new`）、`Ctrl/⌘ + W` 关闭当前、`Ctrl/⌘ + 1..9` 切到第 N 个、标签条内方向键漫游焦点、分隔条聚焦后方向键调比例、`Esc` 取消拖拽。
+
+## 开发
+
+```bash
+npm i
+npm run build        # tsup（esm + cjs + d.ts）+ Tailwind CLI → dist/
+npm test             # vitest（jsdom）
+npm run typecheck
+```
+
+仓库结构：
+
+```
+src/core      纯状态：ids / emitter / dedupe / tree / store（零 DOM）
+src/dom       自定义元素：tab-bar / tabs / drag / anim / icons / html
+src/ai        manifest / exec / describe（零 DOM）
+src/electron  main / preload
+src/styles    Tailwind v4 CSS-first 源文件
+tests/        与 src 一一对应的测试（core / dom / ai / electron / styles）
+examples/demo 库接入示例（使用 dist 构建产物）
+examples/electron-vue  重构前的原始 Demo 应用（保留备查）
+docs/         ARCHITECTURE / THEMING / AI
+```
+
+约定：TDD（先写测试再实现）、core 语句覆盖率 ≥ 90%、子模块不跨文件改代码、**不引入任何框架依赖、不使用 Shadow DOM、不使用随机 id**（详见 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)）。
+
+## 待确认
+
+- **包名**：npm 上 `electron-tabs` 已被占用，当前用 `@gws0920/electron-tabs` 占位。
+- **去重键**：默认按完整 URL（含 query / hash）去重；需要「同一页面不同参数算同一个」时传 `dedupe: { ignoreQuery: true, ignoreHash: true }`。
+- **发布**：`prepublishOnly` 已串好 typecheck → test → build，发布前需要 npm 账号与 scope 权限。
+
+## License
+
+MIT
