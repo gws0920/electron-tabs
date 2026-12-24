@@ -1,0 +1,82 @@
+name: Release
+
+# 打 tag 即发布：git tag v0.1.0 && git push origin v0.1.0
+on:
+  push:
+    tags:
+      - 'v*'
+  # 手动试跑：默认只做校验 + 打包，不发布（把 dry_run 改成 false 才会真的发）
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: '只校验不发布（dry run）'
+        type: boolean
+        default: true
+
+permissions:
+  contents: write # 创建 GitHub Release
+  id-token: write # npm provenance（OIDC）
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    name: 校验 → 构建 → 发布 npm
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          registry-url: https://registry.npmjs.org
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: 校验 tag 与 package.json 版本一致
+        if: ${{ startsWith(github.ref, 'refs/tags/') }}
+        run: |
+          TAG="${GITHUB_REF_NAME#v}"
+          PKG="$(node -p "require('./package.json').version")"
+          echo "tag=$TAG package.json=$PKG"
+          if [ "$TAG" != "$PKG" ]; then
+            echo "::error::tag $GITHUB_REF_NAME 与 package.json 的 version ($PKG) 不一致，先改 version 再打 tag"
+            exit 1
+          fi
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Test
+        run: npm test
+
+      - name: Build
+        run: npm run build
+
+      - name: 浏览器冒烟
+        run: |
+          npx playwright install --with-deps chromium
+          node scripts/smoke.mjs
+
+      - name: 校验发布内容（npm pack --dry-run）
+        run: npm pack --dry-run
+
+      # 需要仓库 secret NPM_TOKEN（npmjs.com → Access Tokens → Automation token）。
+      # 若改用 npm Trusted Publishing（OIDC），删掉 NODE_AUTH_TOKEN 即可，id-token 权限已就位。
+      - name: 发布到 npm
+        if: ${{ github.event_name == 'push' || inputs.dry_run == false }}
+        run: npm publish --provenance --access public
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+
+      - name: 创建 GitHub Release
+        if: ${{ github.event_name == 'push' }}
+        uses: softprops/action-gh-release@v2
+        with:
+          generate_release_notes: true
