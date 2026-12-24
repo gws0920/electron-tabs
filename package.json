@@ -1,55 +1,88 @@
 {
-  "name": "electron-vue-vite",
-  "version": "28.0.0",
-  "main": "dist-electron/main/index.js",
-  "description": "Really simple Electron + Vue + Vite boilerplate.",
-  "author": "草鞋没号 <308487730@qq.com>",
-  "license": "MIT",
-  "private": true,
+  "name": "@gws0920/electron-tabs",
+  "version": "0.1.0",
+  "description": "Framework-agnostic, AI-friendly multi-tab + split-pane UI for Electron and web apps. Light-DOM custom elements styled with Tailwind CSS.",
   "keywords": [
     "electron",
-    "rollup",
-    "vite",
-    "vue3",
-    "vue"
+    "tabs",
+    "tab-bar",
+    "split-pane",
+    "custom-elements",
+    "web-components",
+    "tailwind",
+    "ai-friendly"
   ],
-  "debug": {
-    "env": {
-      "VITE_DEV_SERVER_URL": "http://127.0.0.1:3344/"
-    }
-  },
+  "license": "MIT",
+  "author": "草鞋没号 <308487730@qq.com>",
   "type": "module",
+  "sideEffects": [
+    "**/*.css",
+    "./dist/define.js",
+    "./dist/define.cjs"
+  ],
+  "files": [
+    "dist",
+    "src/styles/tailwind.css",
+    "docs/AI.md",
+    "README.md",
+    "LICENSE"
+  ],
+  "main": "./dist/index.cjs",
+  "module": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js",
+      "require": "./dist/index.cjs"
+    },
+    "./define": {
+      "types": "./dist/define.d.ts",
+      "import": "./dist/define.js",
+      "require": "./dist/define.cjs"
+    },
+    "./core": {
+      "types": "./dist/core/index.d.ts",
+      "import": "./dist/core/index.js",
+      "require": "./dist/core/index.cjs"
+    },
+    "./electron/main": {
+      "types": "./dist/electron/main.d.ts",
+      "import": "./dist/electron/main.js",
+      "require": "./dist/electron/main.cjs"
+    },
+    "./electron/preload": {
+      "types": "./dist/electron/preload.d.ts",
+      "import": "./dist/electron/preload.js",
+      "require": "./dist/electron/preload.cjs"
+    },
+    "./styles.css": "./dist/styles.css",
+    "./tailwind.css": "./src/styles/tailwind.css",
+    "./package.json": "./package.json"
+  },
   "scripts": {
-    "dev": "vite",
-    "build": "vue-tsc --noEmit && vite build && electron-builder",
-    "preview": "vite preview"
+    "build": "npm run build:js && npm run build:css",
+    "build:js": "tsup",
+    "build:css": "node scripts/build-styles.mjs",
+    "dev": "tsup --watch",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "typecheck": "tsc --noEmit",
+    "prepublishOnly": "npm run typecheck && npm run test && npm run build"
   },
   "devDependencies": {
-    "@vicons/carbon": "^0.12.0",
-    "@vitejs/plugin-vue": "^5.0.1",
-    "consola": "^3.2.3",
-    "electron": "^31.1.0",
-    "electron-builder": "^24.9.1",
-    "sass": "^1.71.1",
-    "tree-kill": "^1.2.2",
-    "typescript": "^5.3.3",
-    "unplugin-auto-import": "^0.17.5",
-    "unplugin-vue-components": "^0.27.2",
-    "vite": "^5.0.10",
-    "vite-plugin-electron": "^0.28.0",
-    "vite-plugin-electron-renderer": "^0.14.5",
-    "vite-plugin-style-import": "^2.0.0",
-    "vite-plugin-windicss": "^1.9.3",
-    "vue": "^3.4.1",
-    "vue-tsc": "^2.0.7",
-    "windicss": "^3.5.6"
+    "@tailwindcss/cli": "^4.3.5",
+    "@types/node": "^22.10.0",
+    "jsdom": "^25.0.1",
+    "tailwindcss": "^4.3.5",
+    "tsup": "^8.3.5",
+    "typescript": "^5.7.2",
+    "vitest": "^2.1.8"
   },
-  "dependencies": {
-    "@vueuse/core": "^10.9.0",
-    "@vueuse/head": "^2.0.0",
-    "element-plus": "^2.6.0",
-    "mousetrap": "^1.6.5",
-    "nanoid": "^5.0.6",
-    "vue-router": "^4.3.0"
+  "engines": {
+    "node": ">=18"
+  },
+  "publishConfig": {
+    "access": "public"
   }
 }
