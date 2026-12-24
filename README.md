@@ -5,6 +5,24 @@
 
 > 包名当前为占位名 `@gws0920/electron-tabs`（npm 上的 `electron-tabs` 已被占用），发布前请确认最终包名。
 
+## 效果预览
+
+![拖拽排序 / 分屏 / 拖出窗口 / 布局与主题切换](docs/demo.gif)
+
+> 完整录屏：[docs/demo.mp4](docs/demo.mp4)（约 20 秒，1440×900）；下面截图均来自 `examples/demo`（真实构建产物）。
+
+| 顶部标签 + 窗口控制器同行 | 嵌套分屏（先左右再上下） |
+|---|---|
+| ![总览](docs/screenshots/01-overview.png) | ![嵌套分屏](docs/screenshots/04-nested-split.png) |
+| **左侧标签（Chrome 侧栏式）** | **深色主题 + macOS 红绿灯** |
+| ![左侧布局](docs/screenshots/07-side-layout.png) | ![深色 macOS](docs/screenshots/08-dark-macos.png) |
+
+| 拖拽中的幽灵与插入指示线 | 拖出窗口 → 新窗口 | 50+ 标签 |
+|---|---|---|
+| ![拖拽排序](docs/screenshots/02-drag-reorder.png) | ![拖出窗口](docs/screenshots/06-tear-off.png) | ![大量标签](docs/screenshots/09-many-tabs.png) |
+
+其余截图见 [docs/screenshots/](docs/screenshots/)。
+
 ## 特性
 
 | 能力 | 说明 |
@@ -196,7 +214,10 @@ npm i
 npm run build        # tsup（esm + cjs + d.ts）+ Tailwind CLI → dist/
 npm test             # vitest（jsdom）
 npm run typecheck
+npm run smoke        # 真实 Chromium 跑 examples/demo（需先 npm run build）
 ```
+
+> 构建 CSS 依赖 Tailwind v4 的原生扫描器（`@tailwindcss/oxide`），**需要 Node ≥ 20**。
 
 仓库结构：
 
@@ -207,18 +228,38 @@ src/ai        manifest / exec / describe（零 DOM）
 src/electron  main / preload
 src/styles    Tailwind v4 CSS-first 源文件
 tests/        与 src 一一对应的测试（core / dom / ai / electron / styles）
+scripts/      build-styles.mjs（Tailwind CLI）/ smoke.mjs（浏览器冒烟）
 examples/demo 库接入示例（使用 dist 构建产物）
 examples/electron-vue  重构前的原始 Demo 应用（保留备查）
-docs/         ARCHITECTURE / THEMING / AI
+docs/         ARCHITECTURE / THEMING / AI + screenshots/、demo.gif、demo.mp4
 ```
 
 约定：TDD（先写测试再实现）、core 语句覆盖率 ≥ 90%、子模块不跨文件改代码、**不引入任何框架依赖、不使用 Shadow DOM、不使用随机 id**（详见 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)）。
 
+## CI 与发布
+
+| 工作流 | 触发 | 做什么 |
+|---|---|---|
+| [CI](.github/workflows/ci.yml) | push / PR 到 `main` | Node 20 / 22 矩阵：`npm ci` → typecheck → test → build → `npm pack --dry-run`；另跑一次浏览器冒烟（`scripts/smoke.mjs`） |
+| [Release](.github/workflows/release.yml) | **push tag `v*`** | 校验 tag 与 `package.json` 版本一致 → typecheck → test → build → 浏览器冒烟 → `npm publish --provenance --access public` → 建 GitHub Release |
+
+发版步骤：
+
+```bash
+npm version patch          # 改 version 并生成 commit + tag（v0.1.1）
+git push --follow-tags     # 推 tag → 触发 Release 流水线自动发布
+```
+
+前置条件（只需配一次）：
+
+1. 仓库 Secret 加 `NPM_TOKEN`（npmjs.com → Access Tokens → Automation token）；scope 包还需要该 scope 的发布权限。
+2. 想先试跑：Actions → Release → Run workflow（`dry_run` 默认 true，只校验打包不发布）。
+3. 想改用 npm Trusted Publishing（OIDC）：删掉 workflow 里的 `NODE_AUTH_TOKEN` 即可，`id-token: write` 权限已就位。
+
 ## 待确认
 
-- **包名**：npm 上 `electron-tabs` 已被占用，当前用 `@gws0920/electron-tabs` 占位。
+- **包名**：npm 上 `electron-tabs` 已被占用，当前用 `@gws0920/electron-tabs` 占位。改名时需要动三处：`package.json` 的 `name`、本 README 与 `docs/` 里的导入示例、`src/index.ts` / `src/define.ts` 顶部注释。
 - **去重键**：默认按完整 URL（含 query / hash）去重；需要「同一页面不同参数算同一个」时传 `dedupe: { ignoreQuery: true, ignoreHash: true }`。
-- **发布**：`prepublishOnly` 已串好 typecheck → test → build，发布前需要 npm 账号与 scope 权限。
 
 ## License
 

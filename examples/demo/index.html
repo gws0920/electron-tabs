@@ -4,6 +4,7 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>electron-tabs · 库接入示例</title>
+  <link rel="icon" href="data:," />
   <!-- 方式 A：直接引库构建好的 CSS，宿主不需要装 Tailwind -->
   <link rel="stylesheet" href="../../dist/styles.css" />
   <style>
@@ -234,8 +235,12 @@
       const win = document.createElement('div')
       win.className = 'demo-win is-float'
       win.dataset.platform = document.getElementById('win').dataset.platform
-      win.style.left = `${Math.max(24, x - 260)}px`
-      win.style.top = `${Math.max(24, y - 40)}px`
+      // 新窗口跟着落点走，但别飞出舞台
+      const box = stage.getBoundingClientRect()
+      const left = Math.min(Math.max(24, x - box.left - 260), Math.max(24, box.width - 520 - 24))
+      const top = Math.min(Math.max(24, y - box.top - 40), Math.max(24, box.height - 340 - 24))
+      win.style.left = `${left}px`
+      win.style.top = `${top}px`
       win.innerHTML = '<et-tabs></et-tabs>'
       stage.appendChild(win)
 
