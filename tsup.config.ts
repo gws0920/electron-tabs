@@ -5,6 +5,7 @@ export default defineConfig({
     index: 'src/index.ts',
     define: 'src/define.ts',
     'core/index': 'src/core/index.ts',
+    'ai/index': 'src/ai/index.ts',
     'electron/main': 'src/electron/main.ts',
     'electron/preload': 'src/electron/preload.ts',
   },

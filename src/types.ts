@@ -93,7 +93,7 @@ export type TabsNode = PaneNode | SplitNode
  *  - 根节点至少包含一个面板。
  */
 export interface TabsSnapshot {
-  /** 每次状态变更 +1，从 1 开始 */
+  /** 初始为 0；每次**真实**变更 +1（失败 / 无变化的操作不递增） */
   rev: number
   layout: Layout
   /** 所有标签，key 为 tabId */
@@ -192,8 +192,11 @@ export interface MoveInput {
 export interface SplitInput {
   paneId: PaneId
   edge: Edge
-  /** 要移到新面板的标签；缺省则新建空面板（空面板会被剪掉，因此必须给 tabId 或随后 open） */
-  tabId?: TabId
+  /**
+   * 要移到新面板的标签（必填）。
+   * 空面板会被不变量剪掉，因此不给 tabId、或源面板只剩这一个标签时 `split()` 返回 `null`。
+   */
+  tabId: TabId
   ratio?: number
 }
 
@@ -213,8 +216,10 @@ export interface TabsStoreApi {
   off<T extends TabsEventType>(type: T, listener: TabsListener<T>): void
 
   /* 命令 */
+  /** 成功返回 tabId；非法输入返回空串 `''`（不抛异常） */
   open(input: OpenInput): TabId
-  close(tabId: TabId): boolean
+  /** `reason` 默认 `'api'`；dom 层用户点击关闭按钮时应传 `'user'` */
+  close(tabId: TabId, reason?: 'api' | 'user'): boolean
   closeOthers(tabId: TabId): TabId[]
   closeAll(paneId?: PaneId): TabId[]
   activate(tabId: TabId): boolean
@@ -226,7 +231,7 @@ export interface TabsStoreApi {
   setRatio(splitId: SplitId, ratio: number): boolean
   setLayout(layout: Layout): void
   /** 已打开则激活，否则新建；返回最终激活的 tabId */
-  goto(url: string, input?: Omit<OpenInput, 'url'>): TabId
+  goto(url: string, input?: Partial<Omit<OpenInput, 'url'>>): TabId
   /** 发出 tear-off 请求（不修改状态，由宿主决定如何处理） */
   requestTearOff(tabId: TabId, x: number, y: number): void
   /** 从 store 中移除标签但不触发关闭事件（用于跨窗口移交） */
@@ -255,7 +260,7 @@ export type TabsCommand =
   | { type: 'set-badge'; tabId: TabId; badge: Badge | null }
   | { type: 'set-pinned'; tabId: TabId; pinned: boolean }
   | { type: 'move'; tabId: TabId; paneId?: PaneId; index?: number }
-  | { type: 'split'; paneId: PaneId; edge: Edge; tabId?: TabId; ratio?: number }
+  | { type: 'split'; paneId: PaneId; edge: Edge; tabId: TabId; ratio?: number }
   | { type: 'close-pane'; paneId: PaneId }
   | { type: 'resize'; splitId: SplitId; ratio: number }
   | { type: 'set-layout'; layout: Layout }
@@ -316,7 +321,13 @@ export type SlotName =
   | 'insertLine'
   | 'ghost'
   | 'empty'
+  | 'sep'
 
+/**
+ * 槽位类名**追加**到库自带类名之后（不是替换）——
+ * 库的结构钩子（`.et-*`）承担分隔线、焦点环、spinner、进度条、命中区等行为，
+ * 整体替换会让这些能力失效。需要彻底换皮请改 `--et-*` 变量或用 `renderers`。
+ */
 export type ClassNames = Partial<Record<SlotName, string>>
 
 export interface IconRenderContext {

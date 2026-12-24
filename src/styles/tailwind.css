@@ -1,0 +1,473 @@
+/* ==========================================================================
+   electron-tabs · Tailwind v4 源文件（唯一样式来源）
+   构建期由 scripts/build-styles.mjs 编译成 dist/styles.css（压缩）。
+
+   硬性约束（见 docs/ARCHITECTURE.md §5 / §9）：
+     - 只引 theme.css + utilities.css，**不引 preflight**（避免污染宿主 base 层）
+     - 两条 @import 都带 source(none)：关闭 Tailwind 的「自动源探测」，
+       否则编译时会顺带扫描整个仓库（tests/ docs/ examples/），产物不确定且膨胀。
+       候选类名只来自下面显式声明的 @source。
+     - 设计 token 用 @theme inline 指向 --et-* 变量（必须 inline，否则宿主深层覆盖失效）
+     - **禁止 @apply**、**禁止 @reference**（v4 逐文件独立编译，宿主构建会失败）
+     - 类名必须以字面量出现在被 @source 扫描的文件里，动态拼接不会被生成
+   ========================================================================== */
+
+@layer theme, base, components, utilities;
+@import "tailwindcss/theme.css" layer(theme) source(none);
+@import "tailwindcss/utilities.css" layer(utilities) source(none);
+
+/* 库内 DOM 源码：类名字面量都在 src/dom 下的 .ts 文件里（glob 见下一行）。
+   注意：本文件注释里不能出现连续的「星号 + 斜杠」，否则会提前结束注释，
+   所以 glob 只写在 @source 里，不写在注释里。
+   目录不存在或为空都不会让编译失败（已验证，退出码 0）。 */
+@source "../dom/**/*.ts";
+/* 已构建产物：发布包里 src/dom 不在 files 白名单内，宿主以「方式 B」接入时
+   靠这一条扫描 dist/*.js 里的类名字面量。仓库内构建时 dist 可能尚不存在，同样容忍。 */
+@source "../../dist/**/*.js";
+
+/* ------------------------------------------------------------------ */
+/* 设计 token：全部指向 --et-* CSS 变量，宿主覆盖变量即可换肤           */
+/* 必须 @theme inline —— 否则变量在 token 定义处解析，宿主深层覆盖会失效 */
+/* 命名刻意避开 Tailwind 默认命名空间（不用 --font-mono / --font-sans）， */
+/* 免得在「方式 B」下覆盖宿主自己的设计系统。                           */
+/* ------------------------------------------------------------------ */
+@theme inline {
+  --color-chrome: var(--et-chrome, #E4E5E8);
+  --color-strip: var(--et-strip, #EBEBEC);
+  --color-content: var(--et-content, #FAFAFA);
+  --color-raised: var(--et-raised, #FFFFFF);
+  --color-sunken: var(--et-sunken, #F1F2F4);
+  --color-desktop: var(--et-desktop, #DDE1E9);
+
+  --color-line: var(--et-border, #C9C9CA);
+  --color-line-subtle: var(--et-border-subtle, #DFDFE0);
+  --color-separator: var(--et-separator, rgba(36, 37, 41, .14));
+
+  --color-ink: var(--et-text, #242529);
+  --color-ink-2: var(--et-text-2, #58585A);
+  --color-ink-3: var(--et-text-3, #5F6167);
+
+  --color-accent: var(--et-accent, #4A63D8);
+  --color-accent-ink: var(--et-accent-ink, #FFFFFF);
+  --color-focus: var(--et-focus, #7D82E8);
+
+  --color-danger: var(--et-danger, #E5484D);
+  --color-warning: var(--et-warning, #9A6200);
+  --color-success: var(--et-success, #1F7A45);
+
+  --font-et-ui: var(--et-font, system-ui, -apple-system, "Segoe UI Variable Text", "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif);
+  --font-et-mono: var(--et-font-mono, ui-monospace, "SF Mono", Menlo, Consolas, monospace);
+
+  --text-tab: var(--et-font-size, 12px);
+  --text-tab--line-height: 1.35;
+
+  --radius-tab: var(--et-radius, 8px);
+  --spacing-strip: var(--et-strip-height, 34px);
+  --ease-et: var(--et-ease, cubic-bezier(.25, .46, .45, .94));
+}
+
+/* ------------------------------------------------------------------ */
+/* 主题变量：Zed One Light / Dark 表面色（Demo v3 已确认的取值）         */
+/*                                                                     */
+/* 两条选择器同特异性（0,1,0），靠源码顺序决定胜负：                    */
+/*   :root                              → 浅色兜底                      */
+/*   [data-theme="light"]               → 在深色页面里强制浅色          */
+/*   [data-theme="dark"]                → 深色（写在后面，优先级更高）  */
+/* 所以 <html data-theme="dark"> 里再放一个 <et-tabs data-theme="light"> */
+/* 会得到浅色标签条，反之亦然。                                         */
+/* 宿主覆盖请用更高特异性的选择器（.et-root / .my-app）或行内 style。   */
+/* ------------------------------------------------------------------ */
+:root,
+[data-theme="light"] {
+  /* 表面 */
+  --et-chrome: #E4E5E8;
+  --et-strip: #EBEBEC;
+  --et-content: #FAFAFA;
+  --et-raised: #FFFFFF;
+  --et-sunken: #F1F2F4;
+  --et-desktop: #DDE1E9;
+
+  /* 线 */
+  --et-border: #C9C9CA;
+  --et-border-subtle: #DFDFE0;
+  --et-separator: rgba(36, 37, 41, .14);
+
+  /* 字 */
+  --et-text: #242529;
+  --et-text-2: #58585A;
+  --et-text-3: #5F6167;
+
+  /* 强调 / 语义色 */
+  --et-accent: #4A63D8;
+  --et-accent-ink: #FFFFFF;
+  --et-focus: #7D82E8;
+  --et-danger: #D13438;
+  --et-danger-ink: #FFFFFF;
+  --et-warning: #9A6200;
+  --et-warning-ink: #FFFFFF;
+  --et-success: #1F7A45;
+  --et-success-ink: #FFFFFF;
+
+  /* 阴影（两层弥散，Fluent 风格） */
+  --et-shadow-ambient: rgba(15, 23, 42, .10);
+  --et-shadow-key: rgba(15, 23, 42, .16);
+
+  /* 尺寸 */
+  --et-strip-height: 34px;
+  --et-strip-padding: 6px;
+  --et-radius: 8px;
+  --et-tab-min: 44px;
+  --et-tab-max: 232px;
+  --et-tab-pinned: 38px;
+  --et-sidebar-width: 208px;
+  --et-gutter-size: 6px;
+
+  /* 层级（拖拽反馈元素挂在 body 上，避免与宿主浮层打架） */
+  --et-z-ghost: 50;
+  --et-z-drop-zone: 40;
+
+  /* 字体 */
+  --et-font-size: 12px;
+  --et-font: system-ui, -apple-system, "Segoe UI Variable Text", "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+  --et-font-mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+
+  /* 动效 */
+  --et-ease: cubic-bezier(.25, .46, .45, .94);
+  --ease-et: var(--et-ease);
+
+  /* 非焦点面板标签条的降级不透明度 */
+  --et-pane-inactive-opacity: .78;
+}
+
+[data-theme="dark"] {
+  --et-chrome: #343944;
+  --et-strip: #2F343E;
+  --et-content: #282C33;
+  --et-raised: #31363F;
+  --et-sunken: #23272F;
+  --et-desktop: #121418;
+
+  --et-border: #464B57;
+  --et-border-subtle: #363C46;
+  --et-separator: rgba(220, 224, 229, .13);
+
+  --et-text: #DCE0E5;
+  --et-text-2: #A9AFBC;
+  --et-text-3: #949BA8;
+
+  --et-accent: #74ADE8;
+  --et-accent-ink: #0B0C0E;
+  --et-focus: #47679E;
+  --et-danger: #E5484D;
+  --et-danger-ink: #0B0C0E;
+  --et-warning: #E3B341;
+  --et-warning-ink: #0B0C0E;
+  --et-success: #56C271;
+  --et-success-ink: #0B0C0E;
+
+  --et-shadow-ambient: rgba(0, 0, 0, .32);
+  --et-shadow-key: rgba(0, 0, 0, .48);
+}
+
+/* ------------------------------------------------------------------ */
+/* 最小 base：不引 preflight，只清掉会破坏布局的 UA 默认值              */
+/* 注意：这几条是全局的（html/body/button），属于「方式 A」已知的       */
+/* 宿主影响面，见 docs/THEMING.md「已知影响」。                        */
+/* ------------------------------------------------------------------ */
+@layer base {
+  html, body { height: 100%; margin: 0; }
+  button, input, select { font: inherit; color: inherit; }
+  button { background: none; border: 0; padding: 0; cursor: pointer; }
+}
+
+/* ------------------------------------------------------------------ */
+/* 组件层：只放工具类难以表达的规则                                     */
+/*                                                                     */
+/* 层序：theme < base < components < utilities。                       */
+/* 任何 @layer components 里的声明都会被同名属性的工具类覆盖。          */
+/* 因此本层**只写基础态**，状态（激活 / hover / pressed / 可见性）一律  */
+/* 由 dom 层用 aria-selected: / group-aria-selected: / group-hover: 等  */
+/* 变体工具类表达。唯一的例外是下面标注了「状态规则」的几条，它们与     */
+/* 工具类的优先级关系在 docs/THEMING.md 里逐条说明。                   */
+/* ------------------------------------------------------------------ */
+@layer components {
+  /* ---- 根 ---- */
+  /* 宿主只要给 <et-tabs> 一个尺寸（flex: 1 / height: 100% / 固定高度）即可：
+     自定义元素默认是 inline，这里兜成块级；根节点默认铺满宿主。
+     宿主若要「随内容高度」，在自己的样式里覆盖 .et-root 的 height 即可。 */
+  et-tabs { display: block; }
+  .et-root { width: 100%; height: 100%; min-width: 0; min-height: 0; }
+
+  /* 状态规则：拖拽期间（dom 层在根上写 data-dragging="true"）全局禁止选中，
+     并把光标换成 grabbing。放在 components 层是因为它要覆盖到内容区里的
+     任意后代，工具类无法表达；宿主若在拖拽时需要选中，可在自己的样式里
+     用更高特异性覆盖。 */
+  .et-root[data-dragging="true"],
+  .et-root[data-dragging="true"] * {
+    -webkit-user-select: none;
+            user-select: none;
+  }
+  .et-root[data-dragging="true"] { cursor: grabbing; }
+
+  /* ---- 面板 ---- */
+  .et-pane { min-width: 0; min-height: 0; }
+
+  /* 分屏容器（dom 层的 div.et-split[data-split][data-dir]）兜底：
+     宿主裁剪工具类时布局不至于塌掉。 */
+  .et-split { display: flex; min-width: 0; min-height: 0; }
+  .et-split[data-dir="col"] { flex-direction: column; }
+
+  /* 状态规则：非焦点面板的标签条降级（demote）。
+     只改 opacity，不碰布局；用 --et-pane-inactive-opacity 可调。
+     因为 utilities 层在 components 之后，dom 层若给 .et-strip 写了
+     opacity 工具类，会**盖掉**本规则 —— 所以不要写。 */
+  .et-pane[data-active="false"] > .et-strip {
+    opacity: var(--et-pane-inactive-opacity, .78);
+  }
+
+  /* ---- 标签条 ---- */
+  .et-strip {
+    -webkit-user-select: none;
+            user-select: none;
+  }
+
+  /* 可滚动容器：隐藏滚动条但保留滚动（标签溢出时仍可滚 / 可拖） */
+  .et-tabs { scrollbar-width: none; position: relative; }
+  .et-tabs::-webkit-scrollbar { display: none; }
+
+  /* ---- 标签 ---- */
+  /* position: relative 是 ::before 分隔线与 ::after 状态层的定位基准，
+     这里兜底给上；dom 层写 `relative` 工具类也可以（等价）。 */
+  .et-tab { min-width: 0; position: relative; }
+
+  /* 相邻标签之间的 1px 低对比分隔线。
+     占用 ::before —— dom 层必须把 hover / pressed 状态层放在 ::after
+     （after:* 工具类），不得占用 ::before。
+     注意：Demo v3 的 .et-tab 带 overflow-hidden，会把 left:-.5px 的线裁成
+     0.5px（这正是已确认的视觉）；dom 层若去掉 overflow-hidden 就会得到完整 1px。 */
+  .et-tab + .et-tab::before {
+    content: "";
+    position: absolute;
+    left: -.5px;
+    top: 9px;
+    bottom: 9px;
+    width: 1px;
+    background: var(--et-separator);
+    pointer-events: none;
+    transition: opacity 120ms var(--et-ease, cubic-bezier(.25, .46, .45, .94));
+  }
+  /* 状态规则：hover / 激活标签两侧的分隔线消失。
+     用属性选择器写状态（aria-selected="true"），不写 !important；
+     这些规则只改 ::before 的 opacity，与工具类不冲突。 */
+  .et-tab:hover::before,
+  .et-tab:hover + .et-tab::before,
+  .et-tab[aria-selected="true"]::before,
+  .et-tab[aria-selected="true"] + .et-tab::before {
+    opacity: 0;
+  }
+  /* 侧栏布局：分隔线变成横向 */
+  .et-root[data-layout="side"] .et-tab + .et-tab::before,
+  .et-strip[data-layout="side"] .et-tab + .et-tab::before {
+    left: 9px;
+    right: 9px;
+    top: -.5px;
+    bottom: auto;
+    width: auto;
+    height: 1px;
+  }
+
+  /* 焦点环：键盘可达性（dom 层必须保证 tabindex / focus-visible 可触发） */
+  .et-tab:focus-visible,
+  .et-close:focus-visible,
+  .et-newtab:focus-visible,
+  .et-gutter:focus-visible {
+    outline: 2px solid var(--et-focus);
+    outline-offset: -2px;
+  }
+
+  /* 标题尾部渐隐，避免硬截断（配合 dom 层的 truncate / text-ellipsis） */
+  .et-tab-title {
+    -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 12px), transparent);
+            mask-image: linear-gradient(to right, #000 calc(100% - 12px), transparent);
+  }
+
+  /* ---- 图标 / spinner / 进度 ---- */
+  .et-tab-icon { flex: none; }
+
+  /* loading：14px 细线 spinner（1.5px 线宽） */
+  .et-spinner {
+    width: 14px;
+    height: 14px;
+    flex: none;
+    border-radius: 9999px;
+    border: 1.5px solid color-mix(in srgb, var(--et-text-2) 22%, transparent);
+    border-top-color: var(--et-accent);
+    animation: et-spin 1s linear infinite;
+  }
+
+  /* 进度条：宽度由行内 --et-progress（0~1）驱动 + 渐变。
+     dom 层只写 style="--et-progress: .62"，**不要**再写任何 width 工具类。 */
+  .et-progress {
+    width: calc(var(--et-progress, 0) * 100%);
+    background-image: linear-gradient(
+      to right,
+      var(--et-accent),
+      color-mix(in srgb, var(--et-accent) 35%, transparent)
+    );
+  }
+
+  /* ---- 徽标 ---- */
+  .et-badge {
+    flex: none;
+    font-variant-numeric: tabular-nums;
+    background-color: var(--et-danger);
+    color: var(--et-danger-ink);
+  }
+  .et-badge[data-tone="accent"] { background-color: var(--et-accent); color: var(--et-accent-ink); }
+  .et-badge[data-tone="warning"] { background-color: var(--et-warning); color: var(--et-warning-ink); }
+  .et-badge[data-tone="success"] { background-color: var(--et-success); color: var(--et-success-ink); }
+
+  /* ---- 关闭 / 新建 ---- */
+  /* 只放基础态。可见性（opacity-0 / group-hover:opacity-100 /
+     group-aria-selected:opacity-100）由 dom 层的工具类负责。 */
+  .et-close { flex: none; touch-action: manipulation; }
+  .et-newtab { flex: none; touch-action: manipulation; }
+
+  /* ---- 固定标签与普通标签之间的分隔 ---- */
+  .et-sep { flex: none; background: var(--et-separator); }
+
+  /* ---- 内容区 ---- */
+  .et-content { min-width: 0; min-height: 0; }
+  /* 库用 hidden 属性切换内容区显示；没有 preflight 时若 dom 层给
+     .et-content 写了 display 工具类（如 flex），UA 的 [hidden] 会被盖掉，
+     这条兜底保证 hidden 生效。dom 层不要给 .et-content 写 display 工具类。 */
+  .et-content[hidden] { display: none; }
+
+  /* ---- 空面板占位 ---- */
+  .et-empty {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    padding: 16px;
+    text-align: center;
+    color: var(--et-text-3);
+    -webkit-user-select: none;
+            user-select: none;
+  }
+
+  /* ---- 分屏拖拽条：1px 细线 + 6px 命中区 ---- */
+  /* dom 层不要给 .et-gutter 写 width / height / flex 工具类
+     （utilities 会盖掉这里的 6px 命中区）。 */
+  .et-gutter {
+    position: relative;
+    flex: none;
+    touch-action: none;
+  }
+  .et-gutter:not([data-dir]),
+  .et-gutter[data-dir="row"] { width: var(--et-gutter-size, 6px); cursor: col-resize; }
+  .et-gutter[data-dir="col"] { height: var(--et-gutter-size, 6px); cursor: row-resize; }
+  .et-gutter::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    margin: auto;
+    width: 1px;
+    height: 24px;
+    border-radius: 1px;
+    background: var(--et-border-subtle);
+    transition:
+      background-color 120ms var(--et-ease, cubic-bezier(.25, .46, .45, .94)),
+      width 120ms var(--et-ease, cubic-bezier(.25, .46, .45, .94)),
+      height 120ms var(--et-ease, cubic-bezier(.25, .46, .45, .94));
+  }
+  .et-gutter[data-dir="col"]::after { width: 24px; height: 1px; }
+  /* 状态规则：hover / 键盘聚焦时细线加粗并换成焦点色 */
+  .et-gutter:hover::after,
+  .et-gutter:focus-visible::after { background: var(--et-focus); width: 2px; }
+  .et-gutter[data-dir="col"]:hover::after,
+  .et-gutter[data-dir="col"]:focus-visible::after { width: 24px; height: 2px; }
+
+  /* ---- 拖拽反馈 ---- */
+  /* 幽灵：跟随指针。**不要**给 transform 加过渡（会滞后于指针）。 */
+  .et-ghost {
+    z-index: var(--et-z-ghost, 50);
+    pointer-events: none;
+    opacity: .95;
+    box-shadow:
+      0 0 0 1px var(--et-border),
+      0 0 2px var(--et-shadow-ambient),
+      0 2px 4px var(--et-shadow-key),
+      0 8px 16px var(--et-shadow-ambient);
+    transition:
+      opacity 120ms var(--et-ease, cubic-bezier(.25, .46, .45, .94)),
+      box-shadow 120ms var(--et-ease, cubic-bezier(.25, .46, .45, .94));
+  }
+
+  /* 落点高亮：分屏边缘 */
+  .et-drop-zone {
+    z-index: var(--et-z-drop-zone, 40);
+    pointer-events: none;
+    border-radius: var(--et-radius, 8px);
+    background: color-mix(in srgb, var(--et-accent) 10%, transparent);
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--et-accent) 45%, transparent);
+    transition: opacity 140ms var(--et-ease, cubic-bezier(.25, .46, .45, .94));
+  }
+
+  /* 插入指示线 */
+  .et-insert-line {
+    position: absolute;
+    pointer-events: none;
+    background: var(--et-accent);
+    border-radius: 1px;
+    transition:
+      transform 120ms var(--et-ease, cubic-bezier(.25, .46, .45, .94)),
+      opacity 120ms var(--et-ease, cubic-bezier(.25, .46, .45, .94));
+  }
+
+  /* 兜底：没有 preflight 时，hidden 属性可能被 dom 层的 display 工具类盖掉 */
+  .et-insert-line[hidden],
+  .et-drop-zone[hidden],
+  .et-ghost[hidden],
+  .et-empty[hidden] { display: none; }
+
+  /* ---- 减弱动态效果 ---- */
+  /* 作用域限定在 .et-root 及其后代 + 拖拽反馈元素，绝不碰宿主的全局动画。
+     这里的 !important 是必需的：它要压过 dom 层写的 duration-* /
+     transition-* 工具类（utilities 层在 components 之后）。这是本文件里
+     唯一使用 !important 的地方，且不是「状态覆盖基础态」，见 THEMING.md。 */
+  @media (prefers-reduced-motion: reduce) {
+    .et-root,
+    .et-root *,
+    .et-root *::before,
+    .et-root *::after,
+    .et-ghost,
+    .et-drop-zone,
+    .et-insert-line {
+      animation-duration: .01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: .01ms !important;
+      scroll-behavior: auto !important;
+    }
+    /* spinner 传达「加载中」的状态信息，保留转动（写在后面，同特异性后者胜） */
+    .et-spinner {
+      animation-duration: 1s !important;
+      animation-iteration-count: infinite !important;
+    }
+  }
+}
+
+/* 关键帧：不放在任何 layer 里，保证 dom 层用任意值写的 animate 工具类能命中
+   （例如「关键帧名 + 时长 + 曲线」形式的任意值）。
+   注意：本文件会被 Tailwind 当作一个 @source 扫描，注释里不要写带方括号任意值的
+   类名 —— 实测这会让被引用的主题变量被额外输出到 theme 层。 */
+@keyframes et-spin { to { transform: rotate(360deg); } }
+@keyframes et-pop {
+  0% { transform: scale(.5); opacity: 0; }
+  100% { transform: scale(1); opacity: 1; }
+}
+@keyframes et-fade-up {
+  0% { opacity: 0; transform: translateY(4px); }
+  100% { opacity: 1; transform: none; }
+}
