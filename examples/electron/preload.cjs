@@ -17,6 +17,8 @@ exposeTabsBridge()
 const HOST_RETURN_CHANNEL = 'example:tabs-returned'
 
 contextBridge.exposeInMainWorld('exampleHost', {
+  /** 宿主平台：macOS 上红绿灯由系统绘制，标题栏只要留出位置；其它平台示例里画占位圆点 */
+  platform: process.platform,
   /** 主进程 → 渲染进程的恢复通道名（库的白名单通道，宿主不用硬编码） */
   restoreChannel: TABS_BRIDGE_CHANNELS.restore,
   /** 订阅「标签交还」；listener 只收到 payload 的 JSON 副本，返回取消订阅函数 */

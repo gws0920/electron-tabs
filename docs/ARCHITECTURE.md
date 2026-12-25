@@ -84,7 +84,9 @@ examples/electron-vue/  # 原应用，迁移为示例（只读参考，不属于
 - **拖拽**（Pointer Events，不用 HTML5 DnD —— 跨窗口与动画更可控）：
   - 阈值 4px 才判定为拖拽（避免误伤点击）；
   - 拖到标签条 → 插入指示线 → 排序 / 合并到该面板；
-  - 拖到某面板 `edgeThreshold` 范围内的边缘 → 落点高亮 → 左右 / 上下分屏（**递归嵌套，Tab 不丢**）；
+  - 拖到某面板内容区的边缘命中带（`clamp(尺寸 × edgeZoneRatio, edgeThreshold, 尺寸 / 2)`）→ 半区高亮 → 左右 / 上下分屏（**递归嵌套，Tab 不丢**；源面板只剩一个标签时不给落点）；
+  - 拖到**别的面板**内容区的中间 → 整块面板高亮 → 标签移进那个面板；
+  - 拖拽期间盖一层 `.et-drag-shield`，内容区里的 iframe / webview 不会吞掉指针事件；
   - 拖出窗口（离开所有 `et-root` 且超过 `tearOffThreshold`）→ 发 `tear-off` 事件，宿主决定是否开新窗口；
   - `Esc` 取消拖拽并回滚。
 - **无障碍**：`role="tablist"` / `role="tab"` / `aria-selected` / `aria-controls`；键盘 `←/→`（或侧栏 `↑/↓`）切换、`Ctrl/⌘+W` 关闭、`Ctrl/⌘+T` 新建、`Ctrl/⌘+1..9` 跳转；焦点可见。

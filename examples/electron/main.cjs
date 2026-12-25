@@ -100,10 +100,12 @@ function createAppWindow({ x, y, width, height } = {}) {
     minHeight: 360,
     show: false,
     backgroundColor: '#dde1e9',
-    title: 'electron-tabs · Electron 示例',
+    title: '示例工作台',
     // 标签条可以跟系统窗口控制器排在同一行（macOS 再配 trafficLightPosition）
     titleBarStyle: 'hidden',
-    ...(process.platform === 'darwin' ? { trafficLightPosition: { x: 14, y: 11 } } : {}),
+    // 标签条高 = --et-strip-height(34) + 2 × --et-strip-padding(6) = 46，
+    // 红绿灯 12px，y = (46 - 12) / 2 让它在标签条那一行里垂直居中
+    ...(process.platform === 'darwin' ? { trafficLightPosition: { x: 14, y: 17 } } : {}),
     webPreferences: {
       preload: PRELOAD,
       contextIsolation: true,

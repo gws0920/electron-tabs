@@ -108,6 +108,7 @@ const HOOKS = [
   'et-root', 'et-pane', 'et-strip', 'et-tabs', 'et-tab', 'et-tab-icon', 'et-tab-title',
   'et-close', 'et-badge', 'et-progress', 'et-spinner', 'et-newtab', 'et-insert-line',
   'et-content', 'et-gutter', 'et-drop-zone', 'et-ghost', 'et-empty', 'et-sep',
+  'et-drag-shield',
 ] as const
 
 /** @theme inline 里必须存在的 token */

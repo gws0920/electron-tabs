@@ -284,27 +284,31 @@ try {
   )
   await sleep(500)
 
-  /* 4. 标签状态：loading / 进度条 / 数字提醒 / 红点 / 固定 */
-  await click(page, '#btn-loading', { settle: 700 })
-  await click(page, '#btn-progress', { settle: 700 })
-  await click(page, '#btn-badge', { settle: 500 })
-  await click(page, '#btn-badge', { settle: 500 })
-  await click(page, '#btn-badge', { settle: 500 })
-  await click(page, '#btn-badge', { settle: 800 })
-  await click(page, '#btn-pin', { settle: 900 })
-  await click(page, '#btn-pin', { settle: 500 })
-  await click(page, '#btn-loading', { settle: 500 })
+  /* 4. 页面里的按钮：loading / 进度条 / 数字提醒 / 红点 / 固定（按钮都在页面里） */
+  await click(page, '#tabs .et-tab[data-tab="t2"]', { settle: 600 })
+  const act = (name) => `.et-content[data-tab="t2"] [data-act="${name}"]`
+  await click(page, act('loading'), { settle: 700 })
+  await click(page, act('progress'), { settle: 700 })
+  await click(page, act('badge'), { settle: 500 })
+  await click(page, act('badge'), { settle: 500 })
+  await click(page, act('badge'), { settle: 500 })
+  await click(page, act('badge'), { settle: 800 })
+  await click(page, act('pin'), { settle: 900 })
+  await click(page, act('pin'), { settle: 500 })
+  await click(page, act('loading'), { settle: 500 })
 
   /* 5. 页面内 goto：已打开则复用 */
-  await click(page, '.et-content:not([hidden]) [data-goto="/settings"]', { settle: 1100 })
+  await click(page, '#tabs .et-tab[data-tab="t1"]', { settle: 600 })
+  await click(page, '.et-content[data-tab="t1"] [data-goto="/settings"]', { settle: 1100 })
 
-  /* 6. 布局切换 */
-  await click(page, '#seg-layout button[data-v="side"]', { settle: 1300 })
-  await click(page, '#seg-layout button[data-v="top"]', { settle: 900 })
+  /* 6. 布局切换（设置页里的开关） */
+  const set = (key, value) => `.et-content[data-tab="t3"] [data-set="${key}"][data-v="${value}"]`
+  await click(page, set('layout', 'side'), { settle: 1300 })
+  await click(page, set('layout', 'top'), { settle: 900 })
 
-  /* 7. 主题切换 */
-  await click(page, '#seg-theme button[data-v="dark"]', { settle: 1400 })
-  await click(page, '#seg-theme button[data-v="light"]', { settle: 900 })
+  /* 7. 主题切换（设置页里的开关） */
+  await click(page, set('theme', 'dark'), { settle: 1400 })
+  await click(page, set('theme', 'light'), { settle: 900 })
 
   /* 8. 快捷键 */
   await hover(page, '#tabs .et-tab[data-tab="t2"]', { steps: 14, pause: 18 })
@@ -345,7 +349,7 @@ try {
     await sleep(500)
     await hover(win2, '#tabs .et-tab', { steps: 16, pause: 20 })
     await sleep(1400)
-    await click(win2, '#btn-progress', { settle: 900 })
+    await click(win2, '.et-content:not([hidden]) [data-act="progress"]', { settle: 900 })
 
     /* 10. 关闭新窗口 → 标签交还主窗口 */
     const ids = await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().map((w) => w.id))

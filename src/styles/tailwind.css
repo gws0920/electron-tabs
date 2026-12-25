@@ -125,6 +125,7 @@
   /* 层级（拖拽反馈元素挂在 body 上，避免与宿主浮层打架） */
   --et-z-ghost: 50;
   --et-z-drop-zone: 40;
+  --et-z-shield: 30;
 
   /* 字体 */
   --et-font-size: 12px;
@@ -413,6 +414,22 @@
     background: color-mix(in srgb, var(--et-accent) 10%, transparent);
     box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--et-accent) 45%, transparent);
     transition: opacity 140ms var(--et-ease, cubic-bezier(.25, .46, .45, .94));
+  }
+
+  /* 整块面板高亮：松手后标签移进这个面板（比半区分屏落点更淡） */
+  .et-drop-zone[data-edge="center"] {
+    background: color-mix(in srgb, var(--et-accent) 6%, transparent);
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--et-accent) 28%, transparent);
+  }
+
+  /* 拖拽护盾：拖拽期间盖住整个窗口。内容区里的 iframe / webview 会吞掉
+     pointermove / pointerup（不冒泡到宿主文档），护盾保证命中判定始终跟着指针走。 */
+  .et-drag-shield {
+    position: fixed;
+    inset: 0;
+    z-index: var(--et-z-shield, 30);
+    background: transparent;
+    cursor: grabbing;
   }
 
   /* 插入指示线 */

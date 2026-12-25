@@ -359,6 +359,14 @@ export interface TabsElementOptions {
   animate?: boolean
   /** 拖出窗口阈值（px），默认 24 */
   tearOffThreshold?: number
-  /** 拖到边缘触发分屏的命中区宽度（px），默认 28 */
+  /**
+   * 边缘分屏命中带的**最小**宽度（px），默认 28。
+   * 实际命中带 = `clamp(内容区该方向尺寸 × edgeZoneRatio, edgeThreshold, 尺寸 / 2)`。
+   */
   edgeThreshold?: number
+  /**
+   * 边缘分屏命中带占内容区该方向尺寸的比例（`0 ~ 0.5`），默认 `0.25`。
+   * 传 `0` 退化成「只有 `edgeThreshold` 这么宽」的固定像素命中区。
+   */
+  edgeZoneRatio?: number
 }

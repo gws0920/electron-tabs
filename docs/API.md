@@ -202,7 +202,8 @@
 | `renderers` | `TabsRenderers` | 可选；默认无 | 重绘钩子（见下表） | — |
 | `animate` | `boolean` | `true`（默认）/ `false` | 是否启用动画 | 被 `animate` 属性覆盖；系统 `prefers-reduced-motion: reduce` 时无论如何都降级为瞬时 |
 | `tearOffThreshold` | `number`（px） | 默认 `24`（`DEFAULT_TEAR_OFF_THRESHOLD`） | 指针离开**所有** `.et-root` 且距离超过该值才判定「拖出窗口」 | 只影响拖拽命中，不影响状态 |
-| `edgeThreshold` | `number`（px） | 默认 `28`（`DEFAULT_EDGE_THRESHOLD`） | 指针在可见 `.et-content` 内且距某条边 < 该值 → 判定为分屏落点（取最近的一条边） | 指针在内容区里但不在边缘 → 无指示，且**不会**再往下判 tear-off |
+| `edgeThreshold` | `number`（px） | 默认 `28`（`DEFAULT_EDGE_THRESHOLD`） | 边缘分屏命中带的**最小**宽度；实际命中带 = `clamp(内容区该方向尺寸 × edgeZoneRatio, edgeThreshold, 尺寸 / 2)` | 多条边同时命中时取「距离 ÷ 命中带」最小的那条 |
+| `edgeZoneRatio` | `number`（`0 ~ 0.5`） | 默认 `0.25`（`DEFAULT_EDGE_ZONE_RATIO`） | 边缘命中带占内容区该方向尺寸的比例 | 传 `0` = 退化成只有 `edgeThreshold` 宽的固定命中区；越界值夹到 `0 ~ 0.5`，非法值退回默认 |
 
 ### `renderers` 的每个钩子
 
@@ -470,11 +471,19 @@ class TabsStore implements TabsStoreApi {
 
 1. 位移 `< 4px`（`DRAG_THRESHOLD`）不算拖拽；只处理主键（`button === 0`）；需要已绑定 store。
 2. 指针在某个 `et-tab-bar` 的 `stripRect()` 内 → 插入指示线 + `store.move({ tabId, paneId, index })`。
-3. 指针在某个**可见** `.et-content` 内且距最近一条边 `< edgeThreshold`（默认 `28`）→ `.et-drop-zone[data-edge]` + `store.split({ paneId, edge, tabId })`。
+3. 指针在某个**可见** `.et-content` 内：
+   - 落在某条边的命中带内（`clamp(尺寸 × edgeZoneRatio, edgeThreshold, 尺寸 / 2)`，默认比例 `0.25`），
+     且这次分屏**可行**（标签所在面板还剩别的标签）→ `.et-drop-zone[data-edge="left|right|top|bottom"]`
+     + `store.split({ paneId, edge, tabId })`；分屏不可行时**不给**高亮，避免「亮了却没反应」；
+   - 否则若这个面板**不是**标签所在的面板 → `.et-drop-zone[data-edge="center"]`（整块面板高亮）
+     + `store.move({ tabId, paneId })`（追加到末尾，固定标签仍在前）；
+   - 否则（本面板中间）→ 无指示、不改状态。
 4. 指针离开**文档中所有** `.et-root` 且距离 `> tearOffThreshold`（默认 `24`）→ `store.requestTearOff(tabId, x, y)`。
-5. 其余（含「在内容区里但不在边缘」）→ 无指示、不改状态。
-6. `Esc` 取消并回滚（不提交任何状态）；`pointercancel` 同理。
-7. 状态**同步提交**，随后才做 FLIP / 入场动画；动画不可用或被禁用只影响视觉。
+5. 其余 → 无指示、不改状态。
+6. 拖拽期间在 `body` 上盖一层 `.et-drag-shield`（`position: fixed; inset: 0; z-index: var(--et-z-shield, 30)`），
+   内容区里的 iframe / webview 不会吞掉 `pointermove` / `pointerup`。
+7. `Esc` 取消并回滚（不提交任何状态）；`pointercancel` 同理。
+8. 状态**同步提交**，随后才做 FLIP / 入场动画；动画不可用或被禁用只影响视觉。
 
 ---
 

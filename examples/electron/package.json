@@ -2,7 +2,7 @@
   "name": "electron-tabs-example",
   "private": true,
   "version": "0.0.0",
-  "description": "electron-tabs 最小 Electron 示例：直接使用仓库的 dist 构建产物（不是 electron-vue 那个旧应用）",
+  "description": "electron-tabs 的 Electron 示例：按真实桌面应用写（标签条与红绿灯、应用名同一行，演示按钮在页面里），直接使用仓库的 dist 构建产物",
   "main": "main.cjs",
   "scripts": {
     "start": "electron .",

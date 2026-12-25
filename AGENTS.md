@@ -212,3 +212,7 @@ npx vitest run --coverage   # 覆盖率（v8 provider；include src/**/*.ts，ex
   `et-content` 只在内容容器**新建**时派发一次（之后只切 `hidden`），所以**先挂监听再挂 `store`**；
   库不接管业务内容；位置正确的 DOM 节点完全不动（内容区里的 iframe 不会重载）。
 - `exec` 严格字段（`additionalProperties: false`）：模型幻觉参数会立刻变成一条可读 `error`，而不是被静默忽略。
+- 拖拽命中是**比例命中带**（`clamp(尺寸 × edgeZoneRatio, edgeThreshold, 尺寸 / 2)`），不是固定 28px；
+  拖到**别的面板**内容区中间 = `store.move`（`data-edge="center"`），拖到本面板中间 = 无动作；
+  源面板只剩一个标签时分屏不可行，**不给**落点高亮。拖拽期间 `body` 上有 `.et-drag-shield`
+  挡着内容区（iframe / webview 会吞掉指针事件）——改拖拽时别把护盾删了。

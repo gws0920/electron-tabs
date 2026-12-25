@@ -96,10 +96,15 @@ export class EtTabBar extends HTMLElement {
 ## `drag.ts`（B 组）行为约定
 
 - 入口：监听 `et-tab-pointerdown`；位移 < 4px 不算拖拽；`Esc` 取消并回滚。
-- 拖拽中创建 `.et-ghost`（跟随指针，`pointer-events: none`）。
+- 拖拽中创建 `.et-ghost`（跟随指针，`pointer-events: none`）与 `.et-drag-shield`
+  （盖住整个窗口；内容区里的 iframe / webview 会吞掉 `pointermove` / `pointerup`）。
 - 命中判定顺序：
   1. 指针在某个 `et-tab-bar` 的 `stripRect()` 内 → 调该 bar 的 `insertIndexAt` / `showInsertLine`；
-  2. 指针在某个 `et-content` 内且距某条边 < `edgeThreshold` → 显示 `.et-drop-zone[data-edge]`；
+  2. 指针在某个可见 `et-content` 内：
+     - 落在某条边的命中带内（`clamp(尺寸 × edgeZoneRatio, edgeThreshold, 尺寸 / 2)`）且分屏可行
+       （标签所在面板还剩别的标签）→ `.et-drop-zone[data-edge]` → `store.split`；
+     - 否则若是**别的**面板 → `.et-drop-zone[data-edge="center"]` → `store.move({ tabId, paneId })`；
+     - 否则（本面板中间）→ 无指示；
   3. 指针离开所有 `et-root` 且超过 `tearOffThreshold` → 触发 tear-off；
   4. 其余 → 无指示。
 - 结束：按命中结果调用 `store.move` / `store.split` / `store.requestTearOff`；**状态提交与动画解耦**
