@@ -24,6 +24,12 @@
     "dist",
     "src/styles/tailwind.css",
     "docs/AI.md",
+    "docs/AI-USAGE.md",
+    "docs/API.md",
+    "docs/ARCHITECTURE.md",
+    "docs/THEMING.md",
+    "llms.txt",
+    "AGENTS.md",
     "README.md",
     "LICENSE"
   ],

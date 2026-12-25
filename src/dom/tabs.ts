@@ -272,7 +272,6 @@ export class EtTabs extends Base {
       }
     }
     this._hostOptions = {
-      store: this._store ?? undefined,
       classNames: options.classNames,
       renderers: options.renderers,
       animate,

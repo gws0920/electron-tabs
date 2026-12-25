@@ -1,0 +1,60 @@
+# electron-tabs
+
+> 框架无关、AI 友好的多标签 + 分屏 UI 库：标准自定义元素（Light DOM）+ Tailwind CSS 构建产物，
+> 零运行时依赖，可用在 Electron / Vue / React / Svelte / 纯 HTML 里。状态是纯 JSON 快照（`rev` 单调递增、
+> id 确定可读 `t1` / `p1` / `s1`），所有变更都通过命令完成，并自带机器可读的命令 / 事件 / 状态 JSON Schema。
+
+## 文档
+
+- [README.md](README.md)：项目总览、特性、安装、最小用法、状态与命令、自定义 UI、Electron 集成、快捷键、开发与发布。
+- [docs/API.md](docs/API.md)：完整 API 参考（`TabsStore` 方法、元素属性 / property、事件载荷、类型）。
+- [docs/AI.md](docs/AI.md)：AI 接入指南 —— 五个入口、工具注册、命令与 `data` 形状、校验规则、`describe()` 读法、状态与事件模型、推荐系统提示片段。
+- [docs/AI-USAGE.md](docs/AI-USAGE.md)：「AI 友好」到底指什么 —— 开发侧（AI 如何接手本仓库）与使用侧（AI / Agent 如何在宿主应用里准确使用本库），含可直接复制的工具注册示例与宿主接入清单。
+- [docs/THEMING.md](docs/THEMING.md)：两种 CSS 接入方式、全部 `--et-*` 变量、`classNames` 槽位、`renderers`、宿主尺寸约定。
+- [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)：架构与协作契约 —— 分层、core / dom / ai / electron 约定、TDD 规则、禁止事项。
+- [AGENTS.md](AGENTS.md)：给接手开发的 AI / 工程师 —— 关键设计决策、目录与「改哪类需求动哪个文件」对照表、常用命令、常见任务配方、坑。
+
+## 快速上手
+
+三件事就够：**引 CSS → 建 store → 挂到 `<et-tabs>`**。
+
+```html
+<link rel="stylesheet" href="node_modules/@gws0920/electron-tabs/dist/styles.css" />
+<et-tabs id="tabs" style="height: 100vh"></et-tabs>
+
+<script type="module">
+  import '@gws0920/electron-tabs/define'   // 注册 <et-tabs> / <et-tab-bar>（幂等）
+  import { TabsStore } from '@gws0920/electron-tabs'
+
+  const store = new TabsStore({ tabs: [{ title: '首页', url: '/home' }] })
+  const el = document.getElementById('tabs')
+
+  // 先挂监听，再挂 store —— 首次渲染就会派发 et-content
+  el.addEventListener('et-content', (e) => {
+    e.detail.container.textContent = `页面 ${e.detail.tabId}`   // 库不接管业务内容
+  })
+  el.store = store
+</script>
+```
+
+打包器里用 `import '@gws0920/electron-tabs/styles.css'`（预编译产物）即可；宿主已有 Tailwind v4 时可改成
+`@import "@gws0920/electron-tabs/tailwind.css";`。两种方式都不含 preflight、不写 `@apply`、不污染宿主。
+
+最容易踩错的点：
+
+1. **必须给 `<et-tabs>` 一个尺寸**（`height: 100%` / `flex: 1` / 固定高度）。`.et-root` 会自动铺满，宿主不需要给根节点写样式；不给尺寸就看不到东西。
+2. **先挂 `et-content` 监听，再挂 `store`**。`et-content` 只在内容容器**新建**时派发一次（`{ paneId, tabId, container }`），之后库只切 `hidden`；点「+」时库只发 `tab-new` 事件，新标签的 url / title 由宿主决定。
+3. **`split()` 必须带 `tabId`**，且该标签所在面板必须还有别的标签 —— 否则返回 `null`（空面板会被不变量自动剪掉）。`ratio` 只能取 0.05 ~ 0.95，`edge` 只能是 `left` / `right` / `top` / `bottom`。
+4. **写操作永不抛异常**：非法输入返回 `false` / `null` / `''` / `[]`，状态不变、`rev` 不递增；`exec()` 则返回 `{ ok: false, error, rev }`。把 `rev` 当状态指纹：`rev` 没变就说明什么都没发生，不必重试。
+5. **固定（pinned）标签不能 `close`**（先 `set-pinned` 取消固定）；`open` / `goto` 命中相同 URL **不会新建**，而是激活已有标签（`data.reused === true`）。id 只能来自状态快照（`t1` / `p1` / `s1`），不要自己编造。
+
+## 运行时自描述
+
+- `getManifest()` → `{ name, version, description, commands, events, state }`：19 条命令的 JSON Schema（draft-07 兼容子集，`additionalProperties: false`）、12 类事件的载荷说明、状态结构 schema；纯数据，可直接 `JSON.stringify` 交给模型。
+- `describe(store | snapshot)` → `string`：确定性自然语言摘要（布局 / `rev` / 焦点面板 / 分屏树 / 全局顺序 / 需注意项），同样的状态永远得到同一串文本。
+- `getState(store)` → `TabsSnapshot`：深冻结（递归 `Object.freeze`）的纯 JSON 快照，模型与宿主都改不动。
+- `exec(store, command)` → `{ ok, data?, error?, rev }`：命令单入口，**永不抛异常**；参数校验与 `getManifest()` 的 schema 同源，失败时 `error` 是可直接给模型看的中文短句。
+- `createEventLog(store, { limit })` → `{ entries, dispose() }`：最近事件（`{ rev, type, summary, detail }`），`entries` 每次读取都是新的深冻结数组，用于回放与调试。
+
+入口：`@gws0920/electron-tabs`（全部）、`/core`（零 DOM 状态层）、`/ai`（零 DOM AI 视图）、`/define`（注册元素）、
+`/electron/main`、`/electron/preload`、`/styles.css`、`/tailwind.css`。
