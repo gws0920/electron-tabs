@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="light">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>electron-tabs · Electron 示例</title>
+  <link rel="icon" href="data:," />
+  <!-- 库的构建产物（宿主不需要装 Tailwind） -->
+  <link rel="stylesheet" href="../../dist/styles.css" />
+  <style>
+    /* 下面全部是宿主自己的样式；颜色借用库导出的 --et-* 变量，深浅色自动跟着走 */
+    html, body { height: 100%; margin: 0; }
+    body {
+      display: flex;
+      flex-direction: column;
+      background: var(--et-desktop, #dde1e9);
+      color: var(--et-text, #242529);
+      font: 13px/1.5 system-ui, -apple-system, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+    }
+
+    .host-bar {
+      display: flex; align-items: center; gap: 12px;
+      height: 40px; padding: 0 14px;
+      background: var(--et-raised, #fff);
+      border-bottom: 1px solid var(--et-border-subtle, #dfdfe0);
+      -webkit-app-region: drag;           /* 这一行可以拖动窗口（titleBarStyle: hidden） */
+      user-select: none;
+    }
+    .host-bar .title { font-size: 13px; font-weight: 600; }
+    .host-bar .hint { font-size: 12px; color: var(--et-text-3, #5f6167); }
+    .host-bar .spacer { flex: 1; }
+
+    .host-tools {
+      display: flex; align-items: center; gap: 6px; flex-wrap: wrap;
+      padding: 6px 14px;
+      background: var(--et-sunken, #f1f2f4);
+      border-bottom: 1px solid var(--et-border-subtle, #dfdfe0);
+      font-size: 12px;
+    }
+    .host-tools .label { color: var(--et-text-3, #5f6167); margin-right: 2px; }
+    .host-tools .spacer { flex: 1; }
+
+    .seg { display: inline-flex; padding: 2px; border-radius: 8px; background: var(--et-chrome, #e4e5e8); -webkit-app-region: no-drag; }
+    .seg button {
+      border: 0; background: none; cursor: pointer; color: inherit;
+      padding: 3px 9px; border-radius: 6px; font: inherit; opacity: .7;
+    }
+    .seg button[aria-pressed="true"] { background: var(--et-raised, #fff); opacity: 1; box-shadow: 0 1px 2px rgba(0, 0, 0, .16); }
+
+    .btn {
+      border: 1px solid var(--et-border, #c9c9ca); background: var(--et-raised, #fff); color: inherit;
+      border-radius: 7px; padding: 3px 9px; font: inherit; cursor: pointer;
+    }
+    .btn:hover { border-color: var(--et-accent, #4a63d8); }
+    .btn.primary { background: var(--et-accent, #4a63d8); border-color: var(--et-accent, #4a63d8); color: var(--et-accent-ink, #fff); }
+
+    /* 宿主只要给 <et-tabs> 一个尺寸，根节点会自动铺满 */
+    et-tabs { flex: 1; min-height: 0; }
+
+    /* 业务页面内容（宿主自己渲染，库只提供容器） */
+    .page { padding: 20px 22px; max-width: 660px; }
+    .page h3 { margin: 0 0 2px; font-size: 17px; font-weight: 600; }
+    .page .url { font-size: 12px; color: var(--et-text-3, #5f6167); }
+    .page .card { margin-top: 14px; padding: 12px 14px; border-radius: 10px; border: 1px solid var(--et-border-subtle, #dfdfe0); background: var(--et-raised, #fff); }
+    .page .card b { font-weight: 600; }
+    .page .row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+    .page .note { margin-top: 12px; font-size: 12px; color: var(--et-text-3, #5f6167); }
+
+    .host-toast {
+      position: fixed; left: 50%; bottom: 22px; transform: translateX(-50%);
+      padding: 7px 14px; border-radius: 999px; background: var(--et-text, #242529); color: var(--et-content, #fafafa);
+      font-size: 12px; opacity: 0; transition: opacity 160ms; pointer-events: none; z-index: 99;
+    }
+    .host-toast.show { opacity: .92; }
+  </style>
+</head>
+<body>
+  <header class="host-bar">
+    <span class="title">electron-tabs · Electron 示例</span>
+    <span class="hint">真实 dist 产物 · contextIsolation</span>
+    <span class="spacer"></span>
+    <span class="seg" id="seg-layout" role="group" aria-label="布局">
+      <button data-v="top">顶部 Tab</button><button data-v="side">左侧 Tab</button>
+    </span>
+    <span class="seg" id="seg-theme" role="group" aria-label="主题">
+      <button data-v="light">浅色</button><button data-v="dark">深色</button>
+    </span>
+  </header>
+
+  <div class="host-tools">
+    <span class="label">当前标签</span>
+    <button class="btn primary" id="btn-new">新建</button>
+    <button class="btn" id="btn-loading">Loading</button>
+    <button class="btn" id="btn-progress">进度条</button>
+    <button class="btn" id="btn-badge">提醒</button>
+    <button class="btn" id="btn-pin">固定 / 取消</button>
+    <button class="btn" id="btn-close">关闭</button>
+    <span class="spacer"></span>
+    <span class="label">拖标签到内容区边缘分屏 · 拖出窗口撕成新窗口 · Ctrl/⌘+T / W / 1..9</span>
+  </div>
+
+  <et-tabs id="tabs"></et-tabs>
+
+  <div class="host-toast" id="toast"></div>
+
+  <script type="module" src="./renderer.js"></script>
+</body>
+</html>

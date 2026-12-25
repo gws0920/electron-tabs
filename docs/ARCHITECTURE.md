@@ -14,7 +14,7 @@
 | 极少代码即可用 | `<et-tabs>` 一个标签 + `tabs.open()` 一行 |
 | 稳定无 bug | 纯函数状态树 + 严格不变量 + TDD |
 | UI 可自定义 | `--et-*` CSS 变量 + `classNames` 槽位 + `renderers` |
-| AI 友好 | 纯 JSON 快照 + `rev` + 语义事件 + `exec(command)` + `manifest`（JSON Schema） |
+| AI 友好 | 纯 JSON 快照 + `rev` + 语义事件 + `exec(store, command)` + `getManifest()`（JSON Schema） |
 | 高性能 | 增量渲染、FLIP 动画、50+ Tab 不卡 |
 
 ## 2. 目录与文件归属（**禁止跨区修改**）
@@ -80,7 +80,7 @@ examples/electron-vue/  # 原应用，迁移为示例（只读参考，不属于
 </div>
 ```
 
-- **内容区**：库**不接管**业务内容。`et-content` 是容器，宿主通过 `pane-content` 事件 / `renderers` 或直接操作子节点来填充；库只负责显示/隐藏（`hidden` 属性）。
+- **内容区**：库**不接管**业务内容。`et-content` 是容器，宿主通过 `et-content` 事件 / `renderers` 或直接操作子节点来填充；库只负责显示/隐藏（`hidden` 属性）。
 - **拖拽**（Pointer Events，不用 HTML5 DnD —— 跨窗口与动画更可控）：
   - 阈值 4px 才判定为拖拽（避免误伤点击）；
   - 拖到标签条 → 插入指示线 → 排序 / 合并到该面板；
@@ -104,9 +104,9 @@ examples/electron-vue/  # 原应用，迁移为示例（只读参考，不属于
 ## 6. ai 层
 
 - `getManifest(): TabsManifest` —— 机器可读的命令 / 事件 / 状态 JSON Schema。
-- `exec(command: TabsCommand): TabsCommandResult` —— 单入口，**永不抛异常**。
-- `describe(): string` —— 给人 / 模型看的自然语言摘要（含树形结构、激活项、异常项）。
-- `getState(): TabsSnapshot` —— 等价 `store.getSnapshot()`，但保证是深冻结的纯 JSON。
+- `exec(store: TabsStoreApi, command: TabsCommand): TabsCommandResult` —— 单入口，**永不抛异常**。
+- `describe(storeOrSnapshot): string` —— 给人 / 模型看的自然语言摘要（含树形结构、激活项、异常项）。
+- `getState(store): TabsSnapshot` —— 等价 `store.getSnapshot()`，但保证是深冻结的纯 JSON。
 
 ## 7. electron 层
 

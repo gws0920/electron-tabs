@@ -1,0 +1,14 @@
+{
+  "name": "electron-tabs-example",
+  "private": true,
+  "version": "0.0.0",
+  "description": "electron-tabs 最小 Electron 示例：直接使用仓库的 dist 构建产物（不是 electron-vue 那个旧应用）",
+  "main": "main.cjs",
+  "scripts": {
+    "start": "electron .",
+    "verify": "node verify.mjs"
+  },
+  "devDependencies": {
+    "electron": "^45.8.2"
+  }
+}

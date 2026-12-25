@@ -10,9 +10,9 @@
 
 | | 方式 A：直接用编译产物 | 方式 B：宿主自己也有 Tailwind v4 |
 |---|---|---|
-| 引入 | `import '@gws0920/@gws0920/electron-tabs/styles.css'` | 在宿主 CSS 入口里 `@import` 库的 `tailwind.css` |
+| 引入 | `import '@gws0920/electron-tabs/styles.css'` | 在宿主 CSS 入口里 `@import` 库的 `tailwind.css` |
 | 宿主需要 Tailwind | 不需要 | 需要（v4） |
-| 产物 | 一份独立 CSS（约 6.4 KB / gzip 2.0 KB，不含工具类时） | 合并进宿主自己的 CSS 产物 |
+| 产物 | 一份独立 CSS（约 13.5 KB / gzip 3.7 KB） | 合并进宿主自己的 CSS 产物 |
 | 库内工具类 | 已编译好 | 由宿主编译器根据库的 `@source` 生成 |
 | 宿主设计系统冲突 | 无（库不引 preflight、不覆盖 Tailwind 默认命名空间） | 极低（见下方「命名空间」） |
 | 已知影响 | 会带上库的三条全局 base 规则（见 §7） | 宿主自己的 preflight 仍然生效 |
@@ -20,7 +20,7 @@
 ### 方式 A
 
 ```ts
-import '@gws0920/@gws0920/electron-tabs/styles.css'
+import '@gws0920/electron-tabs/styles.css'
 import '@gws0920/electron-tabs/define'
 ```
 
@@ -108,7 +108,7 @@ const cls = TONE_BG[tab.badge.tone ?? 'danger']   // ✅ 四个字面量都在�
 | `--et-strip` | `#EBEBEC` | `#2F343E` | 标签条底色（`bg-strip`） |
 | `--et-content` | `#FAFAFA` | `#282C33` | 内容区底色；激活标签与之同色（`bg-content`） |
 | `--et-raised` | `#FFFFFF` | `#31363F` | 浮起层：幽灵、卡片（`bg-raised`） |
-| `--et-sunken` | `#F1F2F4` | `#23272F` | 下沉层：分段控件轨道（`bg-sunken`） |
+| `--et-sunken` | `#F1F2F4` | `#23272F` | 下沉层：字母头像底色（`bg-sunken`，见 `src/dom/icons.ts`）；也可供宿主复用 |
 | `--et-desktop` | `#DDE1E9` | `#121418` | 舞台 / 窗口外背景（`bg-desktop`） |
 
 ### 线
@@ -158,7 +158,7 @@ const cls = TONE_BG[tab.badge.tone ?? 'danger']   // ✅ 四个字面量都在�
 | `--et-tab-min` | `44px` | 标签最小宽 |
 | `--et-tab-max` | `232px` | 标签最大宽 |
 | `--et-tab-pinned` | `38px` | 固定标签宽度 |
-| `--et-sidebar-width` | `208px` | 侧栏布局的标签条宽度 |
+| `--et-sidebar-width` | `208px` | **已声明但库内暂无规则引用**（留给宿主用）；侧栏标签条宽度实际由 `--et-tab-min` / `--et-tab-max` 决定 |
 | `--et-gutter-size` | `6px` | 分屏分隔条的命中区宽度（`.et-gutter`）；dom 层按它的一半扣减分屏比例 |
 
 ### 层级
@@ -296,8 +296,9 @@ tabs.options = { classNames }
 | `insertLine` | `.et-insert-line` | 插入指示线 |
 | `ghost` | `.et-ghost` | 拖拽幽灵 |
 | `empty` | `.et-empty` | 空面板占位 |
+| `sep` | `.et-sep` | 固定 / 普通标签之间的分隔 |
 
-> `.et-sep`（固定 / 普通标签之间的分隔）目前**没有**槽位，需要定制请直接写 CSS 覆盖 `.et-sep`。
+> 共 22 个槽位（含 `sep`）。
 
 ### ⚠️ `classNames` 必须是「追加」而不是「替换」
 
@@ -419,5 +420,4 @@ node scripts/build-styles.mjs --silent
 - 入口：`src/styles/tailwind.css`；产物：`dist/styles.css`（`dist/` 已 gitignore）。
 - `@source "../dom/**/*.ts"` 指向的目录**不存在或为空时构建依然成功**（已实测，退出码 0），
   脚本只会打一条警告。
-- 当前无 dom 层源码时的产物：**6551 bytes / gzip 2057 bytes**（只含 token + base + components）。
-  有了 `src/dom/**/*.ts` 之后会加上用到的工具类。
+- 当前产物（含 dom 层用到的工具类）：**13510 bytes / gzip 3766 bytes**。

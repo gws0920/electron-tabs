@@ -353,7 +353,6 @@ export interface TabsRenderers {
 }
 
 export interface TabsElementOptions {
-  store?: TabsStoreApi
   classNames?: ClassNames
   renderers?: TabsRenderers
   /** 默认 true；系统开启「减弱动态效果」时自动降级 */
