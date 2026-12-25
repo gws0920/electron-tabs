@@ -3,102 +3,226 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>electron-tabs · Electron 示例</title>
+  <title>示例工作台</title>
   <link rel="icon" href="data:," />
   <!-- 库的构建产物（宿主不需要装 Tailwind） -->
   <link rel="stylesheet" href="../../dist/styles.css" />
   <style>
     /* 下面全部是宿主自己的样式；颜色借用库导出的 --et-* 变量，深浅色自动跟着走 */
+    :root {
+      /* 标题栏（红绿灯 + 应用名）在标签条那一行上占的宽度，标签从这里开始排 */
+      --titlebar-w: 172px;
+      --titlebar-h: calc(var(--et-strip-height, 34px) + 2 * var(--et-strip-padding, 6px));
+      --traffic-x: 14px;
+      --traffic-w: 66px; /* 3 × 12px 圆点 + 2 × 8px 间距 */
+    }
+
     html, body { height: 100%; margin: 0; }
     body {
+      position: relative;
       display: flex;
       flex-direction: column;
+      overflow: hidden;
       background: var(--et-desktop, #dde1e9);
       color: var(--et-text, #242529);
       font: 13px/1.5 system-ui, -apple-system, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
     }
 
-    .host-bar {
-      display: flex; align-items: center; gap: 12px;
-      height: 40px; padding: 0 14px;
-      background: var(--et-raised, #fff);
+    /* ---------------- 标题栏：和标签条同一行 ---------------- */
+
+    .titlebar {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      box-sizing: border-box;
+      padding-left: var(--traffic-x);
+      -webkit-user-select: none;
+              user-select: none;
+    }
+
+    /* 顶部布局：标题栏「压」在左上角那条标签条上，自己不接收指针事件——
+       标签条那一段是空的，事件落到 .et-strip 上（下面的 app-region: drag 可以拖窗口） */
+    body[data-layout="top"] .titlebar {
+      position: absolute;
+      top: 0;
+      left: 0;
+      z-index: 5;
+      width: var(--titlebar-w);
+      height: var(--titlebar-h);
+      pointer-events: none;
+    }
+
+    /* 左侧布局：标签条变成侧栏，标题栏就是普通的一行 */
+    body[data-layout="side"] .titlebar {
+      position: relative;
+      flex: none;
+      height: 40px;
+      padding-right: 14px;
+      background: var(--et-strip, #ebebec);
       border-bottom: 1px solid var(--et-border-subtle, #dfdfe0);
-      -webkit-app-region: drag;           /* 这一行可以拖动窗口（titleBarStyle: hidden） */
-      user-select: none;
-      overflow: hidden; white-space: nowrap;   /* 窄窗口（拖出的新窗口）不换行 */
+      -webkit-app-region: drag;
     }
-    .host-bar .title { font-size: 13px; font-weight: 600; }
-    .host-bar .hint { font-size: 12px; color: var(--et-text-3, #5f6167); min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-    @media (max-width: 720px) { .host-bar .hint { display: none; } }
-    .host-bar .spacer { flex: 1; }
 
-    .host-tools {
-      display: flex; align-items: center; gap: 6px; flex-wrap: wrap;
-      padding: 6px 14px;
-      background: var(--et-sunken, #f1f2f4);
-      border-bottom: 1px solid var(--et-border-subtle, #dfdfe0);
-      font-size: 12px;
-    }
-    .host-tools .label { color: var(--et-text-3, #5f6167); margin-right: 2px; }
-    .host-tools .spacer { flex: 1; }
+    .traffic { display: flex; flex: none; gap: 8px; width: var(--traffic-w); }
+    .traffic i { display: none; width: 12px; height: 12px; border-radius: 50%; }
+    /* macOS 上红绿灯是系统画的，这里只留位置；其它平台画三个占位圆点（示例里不可点） */
+    body:not([data-platform="darwin"]) .traffic i { display: block; }
+    .traffic i:nth-child(1) { background: #ff5f57; }
+    .traffic i:nth-child(2) { background: #febc2e; }
+    .traffic i:nth-child(3) { background: #28c840; }
 
-    .seg { display: inline-flex; padding: 2px; border-radius: 8px; background: var(--et-chrome, #e4e5e8); -webkit-app-region: no-drag; }
-    .seg button {
-      border: 0; background: none; cursor: pointer; color: inherit;
-      padding: 8px 12px; border-radius: 6px; font: inherit; opacity: .7;
+    .app-name {
+      min-width: 0;
+      font-size: 13px;
+      font-weight: 600;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
     }
-    .seg button[aria-pressed="true"] { background: var(--et-raised, #fff); opacity: 1; box-shadow: 0 1px 2px rgba(0, 0, 0, .16); }
 
-    .btn {
-      border: 1px solid var(--et-border, #c9c9ca); background: var(--et-raised, #fff); color: inherit;
-      border-radius: 7px; padding: 8px 12px; font: inherit; cursor: pointer;
-    }
-    .btn:hover { border-color: var(--et-accent, #4a63d8); }
-    .btn.primary { background: var(--et-accent, #4a63d8); border-color: var(--et-accent, #4a63d8); color: var(--et-accent-ink, #fff); }
+    /* 标题栏盖住的那条标签条把左边让出来 —— 库为「标签和窗口控制器同一行」预留的钩子 */
+    .et-strip.titlebar-strip { --et-strip-inset-left: var(--titlebar-w); }
+
+    /* 标签条空白处可以拖动窗口（titleBarStyle: hidden），标签本身不参与 */
+    .et-strip,
+    .et-tabs { -webkit-app-region: drag; }
+    .et-tab,
+    .et-newtab,
+    .et-close,
+    .et-empty { -webkit-app-region: no-drag; }
 
     /* 宿主只要给 <et-tabs> 一个尺寸，根节点会自动铺满 */
     et-tabs { flex: 1; min-height: 0; }
 
-    /* 业务页面内容（宿主自己渲染，库只提供容器） */
-    .page { padding: 20px 22px; max-width: 660px; }
-    .page h3 { margin: 0 0 2px; font-size: 17px; font-weight: 600; }
-    .page .url { font-size: 12px; color: var(--et-text-3, #5f6167); }
-    .page .card { margin-top: 14px; padding: 12px 14px; border-radius: 10px; border: 1px solid var(--et-border-subtle, #dfdfe0); background: var(--et-raised, #fff); }
-    .page .card b { font-weight: 600; }
-    .page .row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
-    .page .note { margin-top: 12px; font-size: 12px; color: var(--et-text-3, #5f6167); }
+    /* ---------------- 页面内容（宿主自己渲染，库只提供容器） ---------------- */
+
+    .page { max-width: 780px; padding: 18px 20px 28px; }
+
+    .page-head { display: flex; align-items: flex-start; gap: 12px; flex-wrap: wrap; }
+    /* 窄面板里按钮换到下一行，不去挤标题 */
+    .page-head .who { display: flex; align-items: center; gap: 10px; min-width: 0; flex: 1 1 240px; }
+    .page-head .who > div { min-width: 0; }
+    .page-head .icon { font-size: 20px; line-height: 1; }
+    .page-head h3 {
+      margin: 0;
+      font-size: 16px;
+      font-weight: 600;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .page-head .url {
+      font-size: 12px;
+      color: var(--et-text-3, #5f6167);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .page-actions { display: flex; gap: 6px; flex-wrap: wrap; }
+
+    .btn {
+      border: 1px solid var(--et-border, #c9c9ca);
+      background: var(--et-raised, #fff);
+      color: inherit;
+      border-radius: 7px;
+      padding: 5px 10px;
+      font: inherit;
+      font-size: 12px;
+      cursor: pointer;
+    }
+    .btn:hover { border-color: var(--et-accent, #4a63d8); }
+    .btn[aria-pressed="true"] {
+      border-color: var(--et-accent, #4a63d8);
+      background: color-mix(in srgb, var(--et-accent, #4a63d8) 14%, transparent);
+      color: var(--et-accent, #4a63d8);
+    }
+    .btn.danger:hover { border-color: var(--et-danger, #d13438); color: var(--et-danger, #d13438); }
+
+    .card {
+      margin-top: 14px;
+      padding: 12px 14px;
+      border: 1px solid var(--et-border-subtle, #dfdfe0);
+      border-radius: 10px;
+      background: var(--et-raised, #fff);
+    }
+    .card-title { margin-bottom: 8px; font-weight: 600; }
+    .hint { margin: 10px 0 0; font-size: 12px; color: var(--et-text-3, #5f6167); }
+
+    .tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(132px, 1fr)); gap: 8px; }
+    .tile {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 10px 12px;
+      border: 1px solid var(--et-border-subtle, #dfdfe0);
+      border-radius: 10px;
+      background: var(--et-content, #fafafa);
+      color: inherit;
+      font: inherit;
+      text-align: left;
+      cursor: pointer;
+    }
+    .tile:hover { border-color: var(--et-accent, #4a63d8); }
+
+    .field { display: flex; align-items: center; gap: 12px; padding: 6px 0; }
+    .field-label { width: 84px; flex: none; color: var(--et-text-2, #58585a); }
+
+    .seg {
+      display: inline-flex;
+      padding: 2px;
+      border-radius: 8px;
+      background: var(--et-chrome, #e4e5e8);
+    }
+    .seg button {
+      padding: 4px 12px;
+      border-radius: 6px;
+      color: inherit;
+      font: inherit;
+      font-size: 12px;
+      opacity: .75;
+    }
+    .seg button[aria-pressed="true"] {
+      background: var(--et-raised, #fff);
+      color: var(--et-text, #242529);
+      opacity: 1;
+      box-shadow: 0 1px 2px rgba(0, 0, 0, .16), inset 0 0 0 1px var(--et-border-subtle, #dfdfe0);
+    }
+
+    table { width: 100%; border-collapse: collapse; font-size: 12px; }
+    th, td { padding: 6px 8px; text-align: left; border-bottom: 1px solid var(--et-border-subtle, #dfdfe0); }
+    th { font-weight: 500; color: var(--et-text-3, #5f6167); }
+    td.num { text-align: right; font-variant-numeric: tabular-nums; }
+    .level { font-weight: 600; }
+    .level.error { color: var(--et-danger, #d13438); }
+    .level.warn { color: var(--et-warning, #9a6200); }
+    .level.info { color: var(--et-text-2, #58585a); }
+
+    .doc h2 { margin: 18px 0 6px; font-size: 14px; font-weight: 600; }
+    .doc p { margin: 0 0 8px; color: var(--et-text-2, #58585a); }
+    .doc pre {
+      margin: 8px 0;
+      padding: 10px 12px;
+      border-radius: 8px;
+      background: var(--et-sunken, #f1f2f4);
+      font: 12px/1.55 var(--et-font-mono, ui-monospace, Menlo, Consolas, monospace);
+      overflow: auto;
+    }
+    .doc ul { margin: 0 0 8px; padding-left: 18px; color: var(--et-text-2, #58585a); }
 
     .host-toast {
       position: fixed; left: 50%; bottom: 22px; transform: translateX(-50%);
-      padding: 8px 16px; border-radius: 999px; background: var(--et-text, #242529); color: var(--et-content, #fafafa);
+      padding: 8px 16px; border-radius: 999px;
+      background: var(--et-text, #242529); color: var(--et-content, #fafafa);
       font-size: 12px; opacity: 0; transition: opacity 160ms; pointer-events: none; z-index: 99;
     }
     .host-toast.show { opacity: .92; }
   </style>
 </head>
-<body>
-  <header class="host-bar">
-    <span class="title">electron-tabs · Electron 示例</span>
-    <span class="hint">真实 dist 产物 · contextIsolation</span>
-    <span class="spacer"></span>
-    <span class="seg" id="seg-layout" role="group" aria-label="布局">
-      <button data-v="top">顶部 Tab</button><button data-v="side">左侧 Tab</button>
-    </span>
-    <span class="seg" id="seg-theme" role="group" aria-label="主题">
-      <button data-v="light">浅色</button><button data-v="dark">深色</button>
-    </span>
-  </header>
-
-  <div class="host-tools">
-    <span class="label">当前标签</span>
-    <button class="btn primary" id="btn-new">新建</button>
-    <button class="btn" id="btn-loading">Loading</button>
-    <button class="btn" id="btn-progress">进度条</button>
-    <button class="btn" id="btn-badge">提醒</button>
-    <button class="btn" id="btn-pin">固定 / 取消</button>
-    <button class="btn" id="btn-close">关闭</button>
-    <span class="spacer"></span>
-    <span class="label">拖标签到内容区边缘分屏 · 拖出窗口撕成新窗口 · Ctrl/⌘+T / W / 1..9</span>
+<body data-layout="top">
+  <!-- 标题栏：红绿灯 + 应用名，和标签条排在同一行（真实桌面应用的常见做法） -->
+  <div class="titlebar" id="titlebar">
+    <span class="traffic" aria-hidden="true"><i></i><i></i><i></i></span>
+    <span class="app-name">示例工作台</span>
   </div>
 
   <et-tabs id="tabs"></et-tabs>

@@ -110,7 +110,7 @@ beforeEach(() => {
 
 afterEach(() => {
   document.body.replaceChildren()
-  document.querySelectorAll('.et-ghost, .et-drop-zone').forEach(node => node.remove())
+  document.querySelectorAll('.et-ghost, .et-drop-zone, .et-drag-shield').forEach(node => node.remove())
 })
 
 /* ------------------------------------------------------------------ */
@@ -323,18 +323,186 @@ describe('TabDragController · 命中分屏边缘', () => {
     expect(allTabIds(store.getSnapshot())).toEqual(['t1'])
   })
 
-  it('should respect a custom edgeThreshold when judging the edge', () => {
-    const strict = fixture({ edgeThreshold: 8 })
+  it('should treat edgeThreshold as the minimum band and edgeZoneRatio as the proportional band', () => {
+    // 比例关掉（edgeZoneRatio: 0）时退回「固定像素」语义
+    const strict = fixture({ edgeThreshold: 8, edgeZoneRatio: 0 })
     press(barOf(strict.el, 'p1'), 't1', 50, 10)
     move(380, 150) // 距右边 20px
     expect(document.querySelector('.et-drop-zone')?.hasAttribute('hidden')).toBe(true)
     up(380, 150)
 
-    const loose = fixture({ edgeThreshold: 40 })
+    const loose = fixture({ edgeThreshold: 40, edgeZoneRatio: 0 })
     press(barOf(loose.el, 'p1'), 't1', 50, 10)
     move(380, 150)
     expect(document.querySelector('.et-drop-zone')?.getAttribute('data-edge')).toBe('right')
     up(380, 150)
+
+    // 默认比例 0.25：400 宽的内容区命中带 = 100px，20px 必然命中
+    const ratio = fixture()
+    press(barOf(ratio.el, 'p1'), 't1', 50, 10)
+    move(380, 150)
+    expect(document.querySelector('.et-drop-zone')?.getAttribute('data-edge')).toBe('right')
+    up(380, 150)
+  })
+
+  it('should not show a drop zone when the split is impossible', () => {
+    // 源面板只剩一个标签：分屏会把它清空（非法输入），因此**不给**落点高亮，避免「亮了却没反应」
+    const store = new TabsStore({ tabs: [{ title: 'A' }] })
+    const el = make(store)
+    stubRect(el.querySelector('.et-root') as Element, 0, 0, 400, 300)
+    const bar = barOf(el, 'p1')
+    bar.stripBox = rect(0, 0, 400, 34)
+    bar.tabBoxes.set('t1', rect(0, 0, 100, 34))
+    stubRect(el.querySelector('.et-content[data-tab="t1"]') as Element, 0, 34, 400, 266)
+    press(bar, 't1', 50, 10)
+    move(395, 150)
+    expect(document.querySelector('.et-drop-zone')?.hasAttribute('hidden')).toBe(true)
+    up(395, 150)
+    expect(store.getSnapshot().root.type).toBe('pane')
+  })
+})
+
+/* ------------------------------------------------------------------ */
+/* 命中 ② 改造：比例命中带 / 面板中间落入                              */
+/* ------------------------------------------------------------------ */
+
+describe('TabDragController · 比例命中带', () => {
+  it('should split when the pointer is 80px from the content edge', () => {
+    // 内容区 400 宽：默认比例 0.25 → 命中带 100px（旧的固定 28px 判不到）
+    const { store, el } = fixture()
+    press(barOf(el, 'p1'), 't1', 50, 10)
+    move(320, 150)
+    const zone = document.querySelector('.et-drop-zone') as HTMLElement
+    expect(zone.hasAttribute('hidden')).toBe(false)
+    expect(zone.getAttribute('data-edge')).toBe('right')
+    up(320, 150)
+    expect(store.getSnapshot().root.type).toBe('split')
+  })
+
+  it('should pick the edge with the smallest relative distance when several bands overlap', () => {
+    // 左 80px（带 100 → 0.8）vs 上 60px（带 66.5 → 0.9）：按比例取左，而不是按绝对距离取上
+    const { el } = fixture()
+    press(barOf(el, 'p1'), 't1', 50, 10)
+    move(80, 94)
+    const zone = document.querySelector('.et-drop-zone') as HTMLElement
+    expect(zone.getAttribute('data-edge')).toBe('left')
+    up(80, 94)
+  })
+
+  it('should clamp the band to half of the content size when edgeThreshold is huge', () => {
+    const store = new TabsStore({ tabs: [{ title: 'A' }, { title: 'B' }] })
+    const el = make(store, { edgeThreshold: 1000 })
+    stubRect(el.querySelector('.et-root') as Element, 0, 0, 100, 300)
+    const bar = barOf(el, 'p1')
+    bar.stripBox = rect(0, 0, 100, 34)
+    store.getPane('p1')!.tabs.forEach((id, i) => bar.tabBoxes.set(id, rect(i * 50, 0, 50, 34)))
+    stubRect(el.querySelector('.et-content:not([hidden])') as Element, 0, 34, 100, 266)
+
+    press(bar, 't1', 20, 10)
+    move(60, 150) // 距左 60 > 50（半宽），距右 40 ≤ 50
+    const zone = document.querySelector('.et-drop-zone') as HTMLElement
+    expect(zone.getAttribute('data-edge')).toBe('right')
+    up(60, 150)
+  })
+})
+
+describe('TabDragController · 面板中间落入', () => {
+  /** 左右两个面板：p1 = t1/t2，p2 = t3；内容区各 200x266 */
+  function twoPanes(): { store: TabsStore; el: EtTabs; p1: TabBarDouble; p2: TabBarDouble } {
+    const store = new TabsStore({ tabs: [{ title: 'A' }, { title: 'B' }, { title: 'C' }] })
+    store.split({ paneId: 'p1', edge: 'right', tabId: 't3' })
+    const el = make(store)
+    stubRect(el.querySelector('.et-root') as Element, 0, 0, 400, 300)
+    const p1 = barOf(el, 'p1')
+    const p2 = barOf(el, 'p2')
+    p1.stripBox = rect(0, 0, 200, 34)
+    p2.stripBox = rect(200, 0, 200, 34)
+    p1.tabBoxes.set('t1', rect(0, 0, 100, 34))
+    p1.tabBoxes.set('t2', rect(100, 0, 100, 34))
+    p2.tabBoxes.set('t3', rect(200, 0, 100, 34))
+    stubRect(el.querySelector('.et-content[data-pane="p1"]:not([hidden])') as Element, 0, 34, 200, 266)
+    stubRect(el.querySelector('.et-content[data-pane="p2"]:not([hidden])') as Element, 200, 34, 200, 266)
+    return { store, el, p1, p2 }
+  }
+
+  it('should move the tab into the pane when dropped in the middle of another pane content', () => {
+    const { store, p1 } = twoPanes()
+    press(p1, 't1', 50, 10)
+    move(300, 150) // p2 内容区正中：四边都在命中带之外
+    const zone = document.querySelector('.et-drop-zone') as HTMLElement
+    expect(zone.hasAttribute('hidden')).toBe(false)
+    expect(zone.getAttribute('data-edge')).toBe('center')
+    up(300, 150)
+
+    expect(store.getPane('p2')!.tabs).toEqual(['t3', 't1'])
+    expect(store.getPane('p1')!.tabs).toEqual(['t2'])
+  })
+
+  it('should fall back to moving into the pane when the split is impossible', () => {
+    const store = new TabsStore({ tabs: [{ title: 'A' }, { title: 'B' }] })
+    store.split({ paneId: 'p1', edge: 'right', tabId: 't2' })
+    const el = make(store)
+    stubRect(el.querySelector('.et-root') as Element, 0, 0, 400, 300)
+    const p1 = barOf(el, 'p1')
+    const p2 = barOf(el, 'p2')
+    p1.stripBox = rect(0, 0, 200, 34)
+    p2.stripBox = rect(200, 0, 200, 34)
+    p1.tabBoxes.set('t1', rect(0, 0, 100, 34))
+    p2.tabBoxes.set('t2', rect(200, 0, 100, 34))
+    stubRect(el.querySelector('.et-content[data-pane="p1"]:not([hidden])') as Element, 0, 34, 200, 266)
+    stubRect(el.querySelector('.et-content[data-pane="p2"]:not([hidden])') as Element, 200, 34, 200, 266)
+
+    // p1 只剩 t1：拖到 p2 的右边缘也不能分屏，应退化成「移进 p2」
+    press(p1, 't1', 50, 10)
+    move(395, 150)
+    expect(document.querySelector('.et-drop-zone')?.getAttribute('data-edge')).toBe('center')
+    up(395, 150)
+
+    expect(store.getPane('p2')!.tabs).toEqual(['t2', 't1'])
+    expect(store.getSnapshot().root.type).toBe('pane')
+  })
+
+  it('should keep showing no indicator in the middle of its own pane', () => {
+    const { store, el } = fixture()
+    const rev = store.getSnapshot().rev
+    press(barOf(el, 'p1'), 't1', 50, 10)
+    move(200, 150)
+    expect(document.querySelector('.et-drop-zone')?.hasAttribute('hidden')).toBe(true)
+    up(200, 150)
+    expect(store.getSnapshot().rev).toBe(rev)
+  })
+})
+
+/* ------------------------------------------------------------------ */
+/* 拖拽护盾                                                            */
+/* ------------------------------------------------------------------ */
+
+describe('TabDragController · 拖拽护盾', () => {
+  it('should cover the window with a drag shield while dragging and remove it on drop', () => {
+    const { el } = fixture()
+    press(barOf(el, 'p1'), 't1', 50, 10)
+    move(250, 10)
+    const shield = document.querySelector('.et-drag-shield')
+    expect(shield).not.toBeNull()
+    expect(shield!.parentElement).toBe(document.body)
+    up(250, 10)
+    expect(document.querySelector('.et-drag-shield')).toBeNull()
+  })
+
+  it('should not create a drag shield before the pointer crosses the threshold', () => {
+    const { el } = fixture()
+    press(barOf(el, 'p1'), 't1', 50, 10)
+    move(50 + DRAG_THRESHOLD - 1, 10)
+    expect(document.querySelector('.et-drag-shield')).toBeNull()
+    up(50 + DRAG_THRESHOLD - 1, 10)
+  })
+
+  it('should remove the drag shield when the drag is cancelled', () => {
+    const { el } = fixture()
+    press(barOf(el, 'p1'), 't1', 50, 10)
+    move(250, 10)
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+    expect(document.querySelector('.et-drag-shield')).toBeNull()
   })
 })
 

@@ -218,7 +218,13 @@ export class TabBarDouble extends HTMLElement {
       title.className = 'et-tab-title'
       title.textContent = tab?.title ?? ''
       el.appendChild(title)
-      if (tab && tab.closable !== false && tab.pinned !== true) {
+      if (tab && tab.pinned === true) {
+        const pin = document.createElement('span')
+        pin.className = 'et-pin'
+        pin.setAttribute('aria-hidden', 'true')
+        el.appendChild(pin)
+      }
+      if (tab && tab.closable !== false) {
         const close = document.createElement('button')
         close.className = 'et-close'
         close.type = 'button'

@@ -66,14 +66,26 @@ export interface TabsStoreHooks {
 }
 
 /**
- * 标签是否可被 `close()` / `closeOthers()` / `closeAll()` 关闭：
+ * 标签是否可被 **API / 批量**关闭（`close(id)` 默认 reason、`closeOthers()`、`closeAll()`）：
  * `closable !== false` 且**不是固定标签**。
  *
- * dom 层渲染关闭按钮时应使用同一个判断（导出在 `core/index.ts`）。
+ * 用户显式关闭（点 × / Delete / Ctrl+W）用 `isTabUserClosable`（固定标签也能关）。
  */
 export function isTabClosable(tab: Partial<TabState> | null | undefined): boolean {
   if (!tab) return false
   return tab.closable !== false && tab.pinned !== true
+}
+
+/**
+ * 标签是否可被**用户显式**关闭（点标签上的 × / Delete / Ctrl+W）：
+ * 只看 `closable !== false`，**固定标签也能关**（固定只是「排在最前 + 批量关闭时保留」，
+ * 不代表用户不能亲手关掉它）。
+ *
+ * dom 层渲染关闭按钮、`data-closable` 属性与 `close(id, 'user')` 用这个判断。
+ */
+export function isTabUserClosable(tab: Partial<TabState> | null | undefined): boolean {
+  if (!tab) return false
+  return tab.closable !== false
 }
 
 export class TabsStore implements TabsStoreApi {
@@ -148,7 +160,10 @@ export class TabsStore implements TabsStoreApi {
     return locateTab(this.root, tabId)
   }
 
-  /** 附加能力：某个标签当前能否被关闭（dom 层渲染关闭按钮用） */
+  /**
+   * 附加能力：某个标签当前能否被 **API / 批量**关闭（`close` / `closeOthers` / `closeAll` 共用）。
+   * 固定标签返回 `false`；用户显式关闭（`close(id, 'user')`）不受此限制，见 `isTabUserClosable`。
+   */
   canClose(tabId: TabId): boolean {
     if (typeof tabId !== 'string') return false
     return isTabClosable(this.tabs[tabId])
@@ -286,11 +301,18 @@ export class TabsStore implements TabsStoreApi {
     return id
   }
 
+  /**
+   * 关闭一个标签。
+   *
+   * `reason: 'api'`（默认）走 `isTabClosable`：固定标签 / `closable: false` 一律拒绝；
+   * `reason: 'user'`（用户点了 × / 快捷键）走 `isTabUserClosable`：固定标签也能关，只受 `closable` 约束。
+   */
   close(tabId: TabId, reason: 'api' | 'user' = 'api'): boolean {
     if (typeof tabId !== 'string') return false
     const tab = this.tabs[tabId]
     if (!tab) return false
-    if (!isTabClosable(tab)) return false
+    const allowed = reason === 'user' ? isTabUserClosable(tab) : isTabClosable(tab)
+    if (!allowed) return false
     const loc = locateTab(this.root, tabId)
     if (!loc) return false
     const pane = findPane(this.root, loc.paneId) as PaneNode

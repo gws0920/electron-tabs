@@ -106,8 +106,9 @@ const componentRules = parseRules(componentsBlock)
 /** 结构钩子：src/dom/INTERNAL.md 约定，components 层必须全部用到 */
 const HOOKS = [
   'et-root', 'et-pane', 'et-strip', 'et-tabs', 'et-tab', 'et-tab-icon', 'et-tab-title',
-  'et-close', 'et-badge', 'et-progress', 'et-spinner', 'et-newtab', 'et-insert-line',
+  'et-pin', 'et-close', 'et-badge', 'et-progress', 'et-spinner', 'et-newtab', 'et-insert-line',
   'et-content', 'et-gutter', 'et-drop-zone', 'et-ghost', 'et-empty', 'et-sep',
+  'et-drag-shield',
 ] as const
 
 /** @theme inline 里必须存在的 token */
@@ -135,7 +136,7 @@ const THEME_VARS_BOTH = [
 /** 只在浅色（:root）里给出的变量（尺寸 / 字体 / 动效，深色继承） */
 const LIGHT_ONLY_VARS = [
   '--et-strip-height', '--et-strip-padding', '--et-radius',
-  '--et-tab-min', '--et-tab-max', '--et-tab-pinned', '--et-sidebar-width',
+  '--et-tab-min', '--et-tab-max', '--et-sidebar-width',
   '--et-font-size', '--et-font', '--et-font-mono',
   '--et-ease', '--ease-et', '--et-pane-inactive-opacity',
 ] as const
@@ -159,6 +160,12 @@ describe('tailwind.css · Tailwind v4 CSS-first 头部', () => {
     // 两条 @import 都必须带 source(none)，否则会顺带扫描整个仓库
     expect(code).toMatch(/@import "tailwindcss\/theme\.css" layer\(theme\) source\(none\);/)
     expect(code).toMatch(/@import "tailwindcss\/utilities\.css" layer\(utilities\) source\(none\);/)
+  })
+
+  it('should 关闭 hover 变体的媒体查询门禁 when 标签的关闭按钮依赖 hover', () => {
+    // Tailwind v4 默认把 hover: 包在 `@media (hover: hover)` 里：没有上报 hover 能力的桌面环境
+    // （Xvfb / 部分远程桌面）里关闭按钮与「图钉 ↔ ×」永远不会出现，固定标签会关不掉。
+    expect(code).toContain('@custom-variant hover (&:hover);')
   })
 
   it('should 不使用 @apply / @reference when 包内 CSS 会被宿主独立编译', () => {
@@ -316,10 +323,18 @@ describe('tailwind.css · components 层', () => {
     expect(componentsBlock).toContain('outline: 2px solid var(--et-focus)')
   })
 
-  it('should 让标题尾部渐隐 when 标题溢出', () => {
-    const title = ruleBody(componentsBlock, '.et-tab-title')
-    expect(title, '缺少 .et-tab-title 规则').not.toBeNull()
+  it('should 只在标题真的被截断时才让尾部渐隐 when 标题溢出', () => {
+    const title = ruleBody(componentsBlock, '.et-tab-title[data-truncated="true"]')
+    expect(title, '缺少 .et-tab-title[data-truncated="true"] 规则').not.toBeNull()
     expect(title).toContain('mask-image: linear-gradient')
+    // 基础态不能带 mask：否则没溢出的标题右侧也会被渐隐吃掉一截
+    expect(ruleBody(componentsBlock, '.et-tab-title')).toBeNull()
+  })
+
+  it('should 给固定图标一个不参与 flex 伸缩的基础态 when 固定标签', () => {
+    const pin = ruleBody(componentsBlock, '.et-pin')
+    expect(pin, '缺少 .et-pin 规则').not.toBeNull()
+    expect(pin).toContain('flex: none')
   })
 
   it('should 提供 14px / 1.5px 的 spinner 与 et-spin 关键帧 when 标签加载中', () => {

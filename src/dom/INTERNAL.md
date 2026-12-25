@@ -52,8 +52,9 @@ export class EtTabBar extends HTMLElement {
     <div class="et-tab" role="tab" data-tab="t1" aria-selected="true" tabindex="0"
          data-pinned="true" data-loading="true" data-closable="false">
       <span class="et-tab-icon">…</span>
-      <span class="et-tab-title">…</span>
+      <span class="et-tab-title" [data-truncated="true"]>…</span>
       <i class="et-badge" data-tone="danger">12</i>
+      <span class="et-pin" aria-hidden="true">…</span>   <!-- 仅固定标签 -->
       <button class="et-close" type="button" aria-label="关闭 t1">…</button>
       <span class="et-progress" style="--et-progress: .62"></span>
     </div>
@@ -65,7 +66,11 @@ export class EtTabBar extends HTMLElement {
 ```
 
 - 固定标签在前，非固定标签在后，二者之间有 `.et-sep` 分隔（可选）。
-- 关闭按钮 `.et-close` 只在 `closable !== false && !pinned` 时渲染。
+- 关闭按钮 `.et-close` 在 `closable !== false` 时渲染（**固定标签也有**）：
+  普通标签靠 `opacity-0` / `group-hover:opacity-100` 显隐；固定标签平时只显示 `.et-pin`，
+  关闭按钮写 `hidden` + `group-hover:flex` / `group-focus-within:flex`，hover / 聚焦时图钉换成 ×。
+- 固定标签**照常显示标题**（固定只影响排序与批量关闭语义）。
+- 标题真的溢出时 dom 层在 `.et-tab-title` 上写 `data-truncated="true"`（样式层据此加尾部渐隐 mask）。
 - `aria-selected` 必须在激活标签上为 `"true"`，其余为 `"false"`（样式用 `aria-selected:` 变体）。
 - 标签元素必须 `touch-action: none`（Tailwind `touch-none`），否则触屏拖拽会被滚动抢走。
 
@@ -96,10 +101,15 @@ export class EtTabBar extends HTMLElement {
 ## `drag.ts`（B 组）行为约定
 
 - 入口：监听 `et-tab-pointerdown`；位移 < 4px 不算拖拽；`Esc` 取消并回滚。
-- 拖拽中创建 `.et-ghost`（跟随指针，`pointer-events: none`）。
+- 拖拽中创建 `.et-ghost`（跟随指针，`pointer-events: none`）与 `.et-drag-shield`
+  （盖住整个窗口；内容区里的 iframe / webview 会吞掉 `pointermove` / `pointerup`）。
 - 命中判定顺序：
   1. 指针在某个 `et-tab-bar` 的 `stripRect()` 内 → 调该 bar 的 `insertIndexAt` / `showInsertLine`；
-  2. 指针在某个 `et-content` 内且距某条边 < `edgeThreshold` → 显示 `.et-drop-zone[data-edge]`；
+  2. 指针在某个可见 `et-content` 内：
+     - 落在某条边的命中带内（`clamp(尺寸 × edgeZoneRatio, edgeThreshold, 尺寸 / 2)`）且分屏可行
+       （标签所在面板还剩别的标签）→ `.et-drop-zone[data-edge]` → `store.split`；
+     - 否则若是**别的**面板 → `.et-drop-zone[data-edge="center"]` → `store.move({ tabId, paneId })`；
+     - 否则（本面板中间）→ 无指示；
   3. 指针离开所有 `et-root` 且超过 `tearOffThreshold` → 触发 tear-off；
   4. 其余 → 无指示。
 - 结束：按命中结果调用 `store.move` / `store.split` / `store.requestTearOff`；**状态提交与动画解耦**

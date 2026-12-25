@@ -25,6 +25,12 @@
    靠这一条扫描 dist/*.js 里的类名字面量。仓库内构建时 dist 可能尚不存在，同样容忍。 */
 @source "../../dist/**/*.js";
 
+/* hover 变体**不做** `(hover: hover)` 媒体查询门禁（Tailwind v4 的默认行为）：
+   标签的关闭按钮、固定标签「图钉 ↔ ×」的切换必须跟着真实的 :hover 走。
+   否则在没有上报 hover 能力的桌面环境里（Xvfb、部分远程桌面、触屏笔记本的桌面模式）
+   这些状态永远不会出现，固定标签会变成关不掉。 */
+@custom-variant hover (&:hover);
+
 /* ------------------------------------------------------------------ */
 /* 设计 token：全部指向 --et-* CSS 变量，宿主覆盖变量即可换肤           */
 /* 必须 @theme inline —— 否则变量在 token 定义处解析，宿主深层覆盖会失效 */
@@ -116,15 +122,15 @@
   --et-strip-height: 34px;
   --et-strip-padding: 6px;
   --et-radius: 8px;
-  --et-tab-min: 44px;
-  --et-tab-max: 232px;
-  --et-tab-pinned: 38px;
+  --et-tab-min: 56px;
+  --et-tab-max: 264px;
   --et-sidebar-width: 208px;
   --et-gutter-size: 6px;
 
   /* 层级（拖拽反馈元素挂在 body 上，避免与宿主浮层打架） */
   --et-z-ghost: 50;
   --et-z-drop-zone: 40;
+  --et-z-shield: 30;
 
   /* 字体 */
   --et-font-size: 12px;
@@ -285,8 +291,10 @@
     outline-offset: -2px;
   }
 
-  /* 标题尾部渐隐，避免硬截断（配合 dom 层的 truncate / text-ellipsis） */
-  .et-tab-title {
+  /* 标题尾部渐隐，避免硬截断（配合 dom 层的 truncate / text-ellipsis）。
+     **只在标题真的被截断时生效**：dom 层量过 scrollWidth / clientWidth 后写
+     data-truncated="true"。不设这个条件的话，没溢出的标题右侧也会被渐隐吃掉一截。 */
+  .et-tab-title[data-truncated="true"] {
     -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 12px), transparent);
             mask-image: linear-gradient(to right, #000 calc(100% - 12px), transparent);
   }
@@ -327,9 +335,11 @@
   .et-badge[data-tone="warning"] { background-color: var(--et-warning); color: var(--et-warning-ink); }
   .et-badge[data-tone="success"] { background-color: var(--et-success); color: var(--et-success-ink); }
 
-  /* ---- 关闭 / 新建 ---- */
-  /* 只放基础态。可见性（opacity-0 / group-hover:opacity-100 /
-     group-aria-selected:opacity-100）由 dom 层的工具类负责。 */
+  /* ---- 固定图标 / 关闭 / 新建 ---- */
+  /* 只放基础态。可见性（普通标签的 opacity-0 / group-hover:opacity-100 /
+     group-aria-selected:opacity-100，固定标签的 hidden / group-hover:flex）
+     由 dom 层的工具类负责。 */
+  .et-pin { flex: none; }
   .et-close { flex: none; touch-action: manipulation; }
   .et-newtab { flex: none; touch-action: manipulation; }
 
@@ -413,6 +423,22 @@
     background: color-mix(in srgb, var(--et-accent) 10%, transparent);
     box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--et-accent) 45%, transparent);
     transition: opacity 140ms var(--et-ease, cubic-bezier(.25, .46, .45, .94));
+  }
+
+  /* 整块面板高亮：松手后标签移进这个面板（比半区分屏落点更淡） */
+  .et-drop-zone[data-edge="center"] {
+    background: color-mix(in srgb, var(--et-accent) 6%, transparent);
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--et-accent) 28%, transparent);
+  }
+
+  /* 拖拽护盾：拖拽期间盖住整个窗口。内容区里的 iframe / webview 会吞掉
+     pointermove / pointerup（不冒泡到宿主文档），护盾保证命中判定始终跟着指针走。 */
+  .et-drag-shield {
+    position: fixed;
+    inset: 0;
+    z-index: var(--et-z-shield, 30);
+    background: transparent;
+    cursor: grabbing;
   }
 
   /* 插入指示线 */

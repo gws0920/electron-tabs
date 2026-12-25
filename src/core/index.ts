@@ -33,7 +33,7 @@ export {
 } from './tree'
 export type { NormalizeResult, ReplaceResult } from './tree'
 
-export { TabsStore, isTabClosable } from './store'
+export { TabsStore, isTabClosable, isTabUserClosable } from './store'
 export type { TabsStoreHooks } from './store'
 
 // 契约类型转发（定义在 src/types.ts，这里只做 re-export，方便上层一处引入）

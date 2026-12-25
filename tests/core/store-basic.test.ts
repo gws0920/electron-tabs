@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { TabsStore, isTabClosable } from '../../src/core/store'
+import { TabsStore, isTabClosable, isTabUserClosable } from '../../src/core/store'
 import type { SplitInput, TabsSnapshot } from '../../src/types'
 
 /** 校验树不变量（types.ts 注释里的四条） */
@@ -602,6 +602,17 @@ describe('TabsStore · 非法输入', () => {
   })
 })
 
+describe('isTabUserClosable', () => {
+  it('should 只看 closable when 判断用户能否显式关闭', () => {
+    expect(isTabUserClosable(null)).toBe(false)
+    expect(isTabUserClosable(undefined)).toBe(false)
+    expect(isTabUserClosable({})).toBe(true)
+    expect(isTabUserClosable({ pinned: true })).toBe(true)
+    expect(isTabUserClosable({ closable: false })).toBe(false)
+    expect(isTabUserClosable({ pinned: true, closable: false })).toBe(false)
+  })
+})
+
 describe('isTabClosable', () => {
   it('should treat a normal tab as closable', () => {
     expect(isTabClosable({ id: 't1', title: 'A' })).toBe(true)
@@ -655,12 +666,29 @@ describe('close 的 reason 参数', () => {
     expect(seen).toEqual(['user'])
   })
 
-  it('should 不发事件 when 标签不可关闭', () => {
+  it('should 不发事件 when 标签被固定且 reason 是 api', () => {
     const store = new TabsStore({ tabs: [{ title: 'A', pinned: true }] })
     const seen: string[] = []
     store.on('tab-close', (e) => seen.push(e.reason))
     const id = store.getSnapshot().order[0]
-    expect(store.close(id, 'user')).toBe(false)
+    expect(store.close(id)).toBe(false)
+    expect(seen).toEqual([])
+  })
+
+  it('should 关掉固定标签 when 用户显式关闭（reason 为 user）', () => {
+    const store = new TabsStore({ tabs: [{ title: 'A', pinned: true }, { title: 'B' }] })
+    const seen: string[] = []
+    store.on('tab-close', (e) => seen.push(e.reason))
+    expect(store.close('t1', 'user')).toBe(true)
+    expect(seen).toEqual(['user'])
+    expect(store.getTab('t1')).toBeUndefined()
+  })
+
+  it('should 仍然拒绝 when 用户关闭一个 closable 为 false 的固定标签', () => {
+    const store = new TabsStore({ tabs: [{ title: 'A', pinned: true, closable: false }] })
+    const seen: string[] = []
+    store.on('tab-close', (e) => seen.push(e.reason))
+    expect(store.close('t1', 'user')).toBe(false)
     expect(seen).toEqual([])
   })
 })

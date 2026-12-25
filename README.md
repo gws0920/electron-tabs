@@ -9,9 +9,10 @@
 
 ![Electron 示例演示：拖拽排序 / 分屏 / 拖出窗口 / 布局与主题切换](docs/demo-electron.gif)
 
-> 完整视频（1440×900，44 秒）：[docs/demo-electron.mp4](docs/demo-electron.mp4)
+> 完整视频（1440×900，46 秒）：[docs/demo-electron.mp4](docs/demo-electron.mp4)
 > 录屏来自 [`examples/electron`](examples/electron)：真实 Electron 应用、直接引用 `dist/` 产物，
-> 拖出的新窗口由主进程真的新建 `BrowserWindow`。怎么跑见 [Electron 示例](#electron-示例)。
+> 标签条和红绿灯、应用名排在同一行，演示按钮都在页面里，拖出的新窗口由主进程真的新建 `BrowserWindow`。
+> 怎么跑见 [Electron 示例](#electron-示例)。
 
 ## 特性
 
@@ -19,7 +20,7 @@
 |---|---|
 | 拖拽排序 | 标签条内拖动，插入指示线 + FLIP 动画 |
 | 拖出成新窗口 | 指针离开所有面板且超过阈值 → `tear-off` 事件，Electron 侧由主进程开新窗口 |
-| 拖入自动分屏 | 拖到内容区边缘（默认 28px 命中区）→ 自动左右 / 上下分屏，支持无限嵌套 |
+| 拖入自动分屏 | 拖到内容区边缘命中带（默认按内容区尺寸的 25% 放大，最小 28px）→ 自动左右 / 上下分屏，支持无限嵌套；拖到别的面板中间 → 标签移进那个面板 |
 | 标签状态 | 标题、图标、loading 转圈、进度条、红点 / 数字提醒、固定（pinned）、closable |
 | 两种布局 | 顶部（可与系统「关闭 / 最小化」同一行）/ 左侧（Chrome 侧栏式） |
 | 已打开则复用 | `store.goto(url)`：URL 已在任一面板打开 → 直接切换过去，不新建 |
@@ -112,11 +113,22 @@ npm i @gws0920/electron-tabs
 
 | 字段 | 类型 / 可选值 | 默认 | 含义 |
 |---|---|---|---|
-| `classNames` | `ClassNames` | `{}` | 22 个槽位的**追加**类名（不是替换）；同一引用才重新下发 |
+| `classNames` | `ClassNames` | `{}` | 23 个槽位的**追加**类名（不是替换）；同一引用才重新下发 |
 | `renderers` | `TabsRenderers` | 无 | `icon` / `tab` / `empty` 三个重绘钩子 |
 | `animate` | `boolean` | `true` | 动画总开关 |
 | `tearOffThreshold` | `number`（px） | `24` | 指针离开**所有** `.et-root` 且超过该距离 → 判定拖出窗口 |
-| `edgeThreshold` | `number`（px） | `28` | 指针在可见 `.et-content` 内且距最近一条边 < 该值 → 判定分屏落点 |
+| `edgeThreshold` | `number`（px） | `28` | 边缘分屏命中带的**最小**宽度；实际命中带 = `clamp(内容区该方向尺寸 × edgeZoneRatio, edgeThreshold, 尺寸 / 2)` |
+| `edgeZoneRatio` | `number`（`0 ~ 0.5`） | `0.25` | 边缘命中带占内容区该方向尺寸的比例；传 `0` 退化成「只有 `edgeThreshold` 宽」的固定命中区 |
+
+**拖进窗口里会发生什么**（命中顺序）：
+
+1. 指针在某个标签条上 → 插入指示线 → 排序 / 合并到该面板；
+2. 指针在某个可见内容区的**边缘命中带**内 → 半区高亮 → 左右 / 上下分屏（源面板只剩这一个标签时**不**高亮，因为分屏会把它清空）；
+3. 指针在**别的面板**内容区的中间 → 整块面板高亮（`data-edge="center"`）→ 松手把标签**移进那个面板**；
+4. 指针在自己面板内容区的中间 → 无指示、不改状态；
+5. 指针离开所有 `.et-root` 且超过 `tearOffThreshold` → 发 `tear-off` 事件，由宿主决定是否开新窗口。
+
+拖拽期间库会在 `body` 上盖一层 `.et-drag-shield`（`pointer-events` 生效），内容区里的 iframe / webview 不会吞掉指针事件。
 
 > 状态源不在 `options` 里：统一用 `el.store = store`。
 
@@ -129,7 +141,7 @@ npm i @gws0920/electron-tabs
 | `empty` | `() => string \| Node` | — | 渲染进 `.et-empty`（面板无标签时） |
 
 `classNames` 槽位（追加语义，最终类名 = 库类名 + 空格 + 你的类名）：
-`root`（根）· `strip`（标签条）· `tabs`（滚动容器）· `tab` · `tabActive`（仅激活时加）· `tabPinned`（仅固定时加）· `tabIcon` · `tabTitle` · `close` · `badge` · `progress` · `spinner` · `newTab` · `pane` · `paneActive`（仅焦点面板加）· `content` · `gutter` · `dropZone` · `insertLine` · `ghost` · `empty` · `sep`（固定 / 普通标签分隔）。
+`root`（根）· `strip`（标签条）· `tabs`（滚动容器）· `tab` · `tabActive`（仅激活时加）· `tabPinned`（仅固定时加）· `tabIcon` · `tabTitle` · `pin`（固定图标）· `close` · `badge` · `progress` · `spinner` · `newTab` · `pane` · `paneActive`（仅焦点面板加）· `content` · `gutter` · `dropZone` · `insertLine` · `ghost` · `empty` · `sep`（固定 / 普通标签分隔）。
 
 ### 3. `TabsStore`
 
@@ -152,7 +164,7 @@ new TabsStore(options?: TabsStoreOptions, hooks?: { onListenerError?: (error, ty
 | 方法 | 签名 | 成功返回 | 失败返回 | 备注 |
 |---|---|---|---|---|
 | `open` | `(input: OpenInput) => TabId` | 新建或复用的 id | `''` | 字段类型非法 / `paneId` 不存在 / `id` 已占用 → `''`；`title` 缺省用 `url`；`progress` 夹到 `0~1`；`activate`（默认 `true`）；`index` 夹紧（固定标签恒在前）；`dedupe: false` 强制新建 |
-| `close` | `(tabId, reason: 'api' \| 'user' = 'api') => boolean` | `true` | `false` | 固定 / `closable: false` 不可关闭 |
+| `close` | `(tabId, reason: 'api' \| 'user' = 'api') => boolean` | `true` | `false` | `reason: 'api'`（默认）拒绝固定 / `closable: false`；`reason: 'user'`（用户点 × / 快捷键）只受 `closable` 约束，**固定标签也能关** |
 | `closeOthers` | `(tabId) => TabId[]` | 被关的 id | `[]` | 只关**该标签所在面板**的其它可关闭标签 |
 | `closeAll` | `(paneId?) => TabId[]` | 被关的 id | `[]` | 省略 `paneId` = 所有面板；跳过固定 / 不可关闭 |
 | `activate` | `(tabId) => boolean` | `true` | `false` | 已激活且焦点面板已是它 → `true` 但不提交 |
@@ -299,7 +311,7 @@ el.options = {
 ```
 
 - **颜色 / 字体 / 圆角 / 尺寸 / 动效**：覆盖 `--et-*` CSS 变量（`--et-strip` `--et-accent` `--et-radius` `--et-font` `--et-strip-height` …），完整清单与深浅色取值见 [docs/THEMING.md](docs/THEMING.md)。
-- **类名**：`classNames` 是**追加**语义，不是替换——库的结构钩子（`.et-*`）负责分隔线、焦点环、spinner、进度条、命中区，整体替换会让这些能力失效；要彻底换皮请改变量或用 `renderers`。22 个槽位见 [API 参考 §2](#2-eloptions)。
+- **类名**：`classNames` 是**追加**语义，不是替换——库的结构钩子（`.et-*`）负责分隔线、焦点环、spinner、进度条、命中区，整体替换会让这些能力失效；要彻底换皮请改变量或用 `renderers`。23 个槽位见 [API 参考 §2](#2-eloptions)。
 - **主题**：`document.documentElement.dataset.theme = 'dark'`（或给 `<et-tabs>` 加 `data-theme`）。
 - **布局**：`store.setLayout('side')`；给元素加 `layout="side"` 只在 **store 已绑定**时生效（渲染以快照为准）。
 
@@ -340,12 +352,18 @@ const { snapshot, tabs } = await bridge.requestState()   // 新窗口接管标�
 ```
 
 与系统窗口控制器同一行：把控制器那一段让出来即可——macOS 设 `--et-strip-inset-left`（配合 `trafficLightPosition`），Windows 设 `--et-strip-inset-right`（配合 `titleBarOverlay`）。
+`examples/electron` 就是这么做的：标题栏（红绿灯 + 应用名）压在左上角那条标签条上，宿主用 `--et-strip-inset-left` 把那一段让出来，标签条空白处设 `-webkit-app-region: drag` 可以拖窗口。
 
 ## Electron 示例
 
-[`examples/electron`](examples/electron) 是一个最小可运行的 Electron 应用，直接引用仓库的 `dist/` 产物
+[`examples/electron`](examples/electron) 是一个按真实桌面应用写的 Electron 示例，直接引用仓库的 `dist/` 产物
 （主进程 `dist/electron/main.cjs`、preload `dist/electron/preload.cjs`、渲染进程 `dist/define.js` + `dist/index.js` + `dist/styles.css`），
 `contextIsolation: true`、不开 `nodeIntegration`，跨窗口走主进程 IPC。
+
+- 标签条在窗口最上面，和红绿灯、应用名排在同一行（`titleBarStyle: 'hidden'` + `trafficLightPosition`）；
+- 页面内容由宿主渲染，**演示用的按钮都在页面里**：每个页面头部有「本页标签」的 加载中 / 进度条 / 提醒 / 固定 / 关闭，
+  设置页里有 标签位置 / 主题 / 动效；
+- 页面有 首页 / 文档 / 设置 / 日志 / 用户 / 新标签页。
 
 ```bash
 npm run build                  # 先在仓库根构建 dist
@@ -356,8 +374,10 @@ node verify.mjs                # 逐项验收（无显示环境会自动套 xvfb
 node record-demo.mjs           # 重新录制 docs/demo-electron.mp4 / .gif
 ```
 
-`verify.mjs` 覆盖 27 项：初始渲染、内容区由宿主渲染、拖拽排序、边缘分屏、嵌套分屏且标签不丢失、
-loading / 进度条 / 数字 / 红点 / 固定、`goto` 复用、顶部 / 左侧布局、浅色 / 深色、`Ctrl+T` / `Ctrl+W` / `Ctrl+2`、
+`verify.mjs` 覆盖 33 项：初始渲染、标题栏与标签条同一行、内容区由宿主渲染、拖拽排序、**离边缘 80px 也能分屏**、
+**拖到另一个面板中间并入该面板**、拖到自己的面板中间不动、拖拽护盾、嵌套分屏且标签不丢失、
+源面板只剩一个标签时落到别的面板边缘是移动、loading / 进度条 / 数字 / 红点 / 固定、`goto` 复用、
+顶部 / 左侧布局、浅色 / 深色、动效开关、`Ctrl+T` / `Ctrl+W` / `Ctrl+2`、
 **拖出窗口真的新建 BrowserWindow 且新窗口里有该标签**、关闭新窗口后标签交还、控制台无报错。
 
 ## AI 友好：让 AI 快速理解并正确使用本库
@@ -411,7 +431,7 @@ const log = createEventLog(store, { limit: 50 }) // { entries, dispose() }：最
 1. 先读状态再决定命令，**id 只能来自快照**，不要自己编造。
 2. `split` 必须带 `tabId`，且它所在面板必须还有别的标签（空面板会被自动清理）。
 3. `ratio` 只能取 `0.05 ~ 0.95`；`edge` 只能是 `left` / `right` / `top` / `bottom`；`layout` 只能是 `top` / `side`。
-4. 固定（pinned）标签不能 `close`，先 `set-pinned` 取消固定。
+4. 固定（pinned）标签不能被 `close`（AI 走 api 通道），先 `set-pinned` 取消固定；用户在界面上点 × 则可以直接关掉。
 5. `rev` 没变说明什么都没发生（幂等），不必重试；命令失败看 `error` 改参数重试即可。
 
 ### 边界

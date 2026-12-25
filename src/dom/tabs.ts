@@ -277,6 +277,7 @@ export class EtTabs extends Base {
       animate,
       tearOffThreshold: options.tearOffThreshold,
       edgeThreshold: options.edgeThreshold,
+      edgeZoneRatio: options.edgeZoneRatio,
     }
   }
 

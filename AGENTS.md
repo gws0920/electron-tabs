@@ -197,7 +197,9 @@ npx vitest run --coverage   # 覆盖率（v8 provider；include src/**/*.ts，ex
 
 - **`split()` 必须带 `tabId`**，且该标签所在面板必须**还有别的标签**；否则返回 `null`
   （空面板会被不变量剪掉）。`exec` 会给出可读 error。
-- **固定标签不能关**：`isTabClosable` = `closable !== false && pinned !== true`；固定标签永远排在面板最前，
+- **固定标签只挡 API / 批量关闭**：`isTabClosable` = `closable !== false && pinned !== true`（`close` 默认 reason、
+  `closeOthers`、`closeAll`、`canClose` 用它）；用户显式关闭用 `isTabUserClosable` = `closable !== false`
+  （dom 层的 × / Delete / Ctrl+W 走 `close(id, 'user')`，固定标签也能关）。固定标签永远排在面板最前，
   `open` / `move` 的 `index` 会被夹到固定区边界。
 - **幂等即 `rev` 不变**：`update()` 无实际变化、`move()` 同面板同位置、`setRatio()` 同值、`setLayout()` 同值、
   `activate()` 已激活且已聚焦，都返回 `true` 但**不提交、不发事件、不递增 `rev`**；构造期的初始 `tabs` 也不算变更（`rev` 归零）。
@@ -212,3 +214,7 @@ npx vitest run --coverage   # 覆盖率（v8 provider；include src/**/*.ts，ex
   `et-content` 只在内容容器**新建**时派发一次（之后只切 `hidden`），所以**先挂监听再挂 `store`**；
   库不接管业务内容；位置正确的 DOM 节点完全不动（内容区里的 iframe 不会重载）。
 - `exec` 严格字段（`additionalProperties: false`）：模型幻觉参数会立刻变成一条可读 `error`，而不是被静默忽略。
+- 拖拽命中是**比例命中带**（`clamp(尺寸 × edgeZoneRatio, edgeThreshold, 尺寸 / 2)`），不是固定 28px；
+  拖到**别的面板**内容区中间 = `store.move`（`data-edge="center"`），拖到本面板中间 = 无动作；
+  源面板只剩一个标签时分屏不可行，**不给**落点高亮。拖拽期间 `body` 上有 `.et-drag-shield`
+  挡着内容区（iframe / webview 会吞掉指针事件）——改拖拽时别把护盾删了。

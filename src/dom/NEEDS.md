@@ -8,11 +8,11 @@
 | 条目 | 结论 | 落地位置 |
 |---|---|---|
 | A1 徽标前景色 | ✅ 已新增 `--et-danger-ink` / `--et-warning-ink` / `--et-success-ink`（浅 / 深各一组），浅色 `--et-danger` 压深到 `#D13438`（白字 4.93:1，满足 AA）；dom 的 `BADGE_BASE` 已去掉 `text-accent-ink` | `src/styles/tailwind.css`、`.et-badge[data-tone]` |
-| A2 固定标签宽度 | ⏸ 保持现状：dom 的三个 `data-[pinned=true]:*` 变体已能工作，不再补组件层规则 |
+| A2 固定标签宽度 | ✅ 已作废：固定标签不再压成固定宽度（保留标题 + 右侧图钉），三个 `data-[pinned=true]:*` 变体与 `--et-tab-pinned` 一并删除 | — |
 | A3 `.et-sep` 尺寸 | ⏸ 明确「尺寸归 dom 层」，样式层不动 |
 | A4 指示线定位兜底 | ✅ 已补 `.et-tabs { position: relative }` 与 `.et-insert-line { position: absolute }` | `src/styles/tailwind.css` |
 | A5 `.et-newtab` 尺寸 | ⏸ 保持现状（dom 工具类） |
-| A6 固定标签隐藏标题 | ✅ 维持 dom 方案：标题节点保留在 DOM（`textContent` 可读），pinned 时加 `hidden`；样式层不写 `display: none`，避免 AI / 宿主读不到标题 |
+| A6 固定标签隐藏标题 | ✅ 已作废：固定标签**保留标题**（不再加 `hidden`），右侧改为 `.et-pin` 图钉，hover 时换成关闭按钮 | `src/dom/tab-bar.ts`、`.et-pin` |
 | A7 `--et-strip-padding` | ✅ 现状说明，无需改动 |
 | B1 分隔条尺寸 token | ✅ 已新增 `--et-gutter-size`（默认 6px）；`tabs.ts` 的比例已改成 `calc(<ratio>% - var(--et-gutter-size, 6px) / 2)` | `src/styles/tailwind.css`、`src/dom/tabs.ts` |
 | B2 `.et-split` 兜底 | ✅ 已补 `.et-split { display: flex; min-width: 0; min-height: 0; }` + `[data-dir="col"] { flex-direction: column }` | `src/styles/tailwind.css` |
@@ -39,18 +39,10 @@
 **希望新增**：`--et-danger-ink` / `--et-warning-ink` / `--et-success-ink`（浅色深色各一组），
 或组件层补一条 `.et-badge { color: var(--et-badge-ink) }`。拿到后 dom 层把 `text-accent-ink` 换成对应类名。
 
-### A2. 固定标签宽度（不阻塞）
+### A2. 固定标签宽度（已作废）
 
-`--et-tab-min`（44px）会顶掉 `--et-tab-pinned`（38px），dom 层现在用三个变体压过去：
-
-```
-data-[pinned=true]:w-[var(--et-tab-pinned)]
-data-[pinned=true]:min-w-[var(--et-tab-pinned)]
-data-[pinned=true]:max-w-[var(--et-tab-pinned)]
-```
-
-**希望组件层补**：`.et-tab[data-pinned="true"] { width/min-width/max-width: var(--et-tab-pinned) }`。
-补上后 dom 层删掉这三个变体类。
+固定标签现在**和普通标签一样宽**（保留标题，右侧放图钉图标），不再需要固定宽度：
+dom 层的三个 `data-[pinned=true]:*` 变体与 `--et-tab-pinned` 变量都已删除。
 
 ### A3. `.et-sep` 的尺寸（不阻塞）
 
@@ -75,13 +67,12 @@ data-[pinned=true]:max-w-[var(--et-tab-pinned)]
 `h-6 w-6 rounded-tab text-ink-3 hover:bg-ink/10 hover:text-ink` 由 dom 层给；
 组件层若想统一按钮尺寸（与 `.et-close` 一起），可以接手。
 
-### A6. 固定标签是否隐藏标题（需要样式层确认）
+### A6. 固定标签是否隐藏标题（已作废）
 
-固定标签宽度只有 38px，Chrome 式的固定标签只显示图标。dom 层现在的做法是：
-**标题节点仍在 DOM 里（`textContent` 保留），但加 `hidden` 属性**（pinned 时）。
-
-这样 AI / 宿主仍能读到标题，视觉上只有图标。如果样式层更希望用 CSS 表达
-（`.et-tab[data-pinned="true"] .et-tab-title { display: none }`），告诉我，dom 层改回不写 `hidden`。
+需求改为「固定后依然显示标题，右侧放固定图标，hover 时变成 ×（关闭）」：
+dom 层不再给标题加 `hidden`，改为在标题 / 徽标之后渲染 `.et-pin`（`aria-hidden`），
+关闭按钮在固定标签上写 `hidden` + `group-hover:flex` / `group-focus-within:flex`，
+hover / 聚焦时图钉让位给 ×。样式层只需给 `.et-pin` 一个基础态（`flex: none`）。
 
 ### A7. `--et-strip-padding` 无 fallback（现状说明，不需要改）
 
