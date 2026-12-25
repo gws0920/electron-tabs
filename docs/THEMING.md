@@ -155,9 +155,8 @@ const cls = TONE_BG[tab.badge.tone ?? 'danger']   // ✅ 四个字面量都在�
 | `--et-strip-height` | `34px` | 标签高度；映射为 token `--spacing-strip`（工具类 `h-strip`） |
 | `--et-strip-padding` | `6px` | 标签条上下内边距（顶部布局） |
 | `--et-radius` | `8px` | 圆角；映射为 token `--radius-tab`（`rounded-tab` / `rounded-t-tab`） |
-| `--et-tab-min` | `44px` | 标签最小宽 |
-| `--et-tab-max` | `232px` | 标签最大宽 |
-| `--et-tab-pinned` | `38px` | 固定标签宽度 |
+| `--et-tab-min` | `56px` | 标签最小宽 |
+| `--et-tab-max` | `264px` | 标签最大宽 |
 | `--et-sidebar-width` | `208px` | **已声明但库内暂无规则引用**（留给宿主用）；侧栏标签条宽度实际由 `--et-tab-min` / `--et-tab-max` 决定 |
 | `--et-gutter-size` | `6px` | 分屏分隔条的命中区宽度（`.et-gutter`）；dom 层按它的一半扣减分屏比例 |
 
@@ -283,7 +282,8 @@ tabs.options = { classNames }
 | `tabActive` | 激活的 `.et-tab` | **状态追加**槽位 |
 | `tabPinned` | 固定的 `.et-tab` | **状态追加**槽位 |
 | `tabIcon` | `.et-tab-icon` | 图标容器 |
-| `tabTitle` | `.et-tab-title` | 标题 |
+| `tabTitle` | `.et-tab-title` | 标题（溢出时 dom 层写 `data-truncated="true"`） |
+| `pin` | `.et-pin` | 固定标签右侧的图钉图标 |
 | `close` | `.et-close` | 关闭按钮 |
 | `badge` | `.et-badge` | 徽标 |
 | `progress` | `.et-progress` | 进度条 |
@@ -299,7 +299,7 @@ tabs.options = { classNames }
 | `empty` | `.et-empty` | 空面板占位 |
 | `sep` | `.et-sep` | 固定 / 普通标签之间的分隔 |
 
-> 共 22 个槽位（含 `sep`）。
+> 共 23 个槽位（含 `sep`）。
 
 ### ⚠️ `classNames` 必须是「追加」而不是「替换」
 
@@ -363,7 +363,7 @@ tabs.options = {
 ## 6. dom 层必须遵守的类名 / 属性约定
 
 1. **结构钩子一个都不能少**（`src/dom/INTERNAL.md`）：`.et-root` `.et-pane` `.et-strip` `.et-tabs`
-   `.et-tab` `.et-tab-icon` `.et-tab-title` `.et-close` `.et-badge` `.et-progress` `.et-spinner`
+   `.et-tab` `.et-tab-icon` `.et-tab-title` `.et-pin` `.et-close` `.et-badge` `.et-progress` `.et-spinner`
    `.et-newtab` `.et-insert-line` `.et-content` `.et-gutter` `.et-drop-zone` `.et-ghost` `.et-empty`
    `.et-sep` `.et-drag-shield`。
 2. **状态走属性 / ARIA，不走拼类名**：`aria-selected="true"|"false"`（激活）、`data-pinned`、
@@ -371,7 +371,8 @@ tabs.options = {
    `data-layout="top"|"side"`（`.et-root` 与 `.et-strip`）、`data-dir="row"|"col"`（`.et-gutter`）、
    `data-edge="left|right|top|bottom|center"`（`.et-drop-zone`；`center` = 整块面板，松手后标签移进该面板）、
    `data-tone="danger|accent|warning|success"`（`.et-badge`）、
-   `data-dragging="true"`（拖拽期间挂在 `.et-root` 上）。
+   `data-dragging="true"`（拖拽期间挂在 `.et-root` 上）、
+   `data-truncated="true"`（`.et-tab-title` 真的被截断时才写，样式层据此加尾部渐隐）。
 3. **`::before` 归组件层的分隔线**；hover / pressed 状态层必须用 `after:*` 工具类。
 4. `.et-tab` 必须可定位（写 `relative`，或依赖组件层的兜底 `position: relative`）。
 5. `.et-progress` 的宽度**只**由行内 `style="--et-progress: .62"` 驱动，**不要**写任何 width 工具类。

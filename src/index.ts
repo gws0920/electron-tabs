@@ -9,7 +9,7 @@
 export type * from './types'
 
 /* 状态与命令（零 DOM 依赖，可在主进程 / Node 里用） */
-export { TabsStore, isTabClosable } from './core/store'
+export { TabsStore, isTabClosable, isTabUserClosable } from './core/store'
 export { normalizeUrl, createDedupeKey, defaultDedupeKey, DEDUPE_BASE } from './core/dedupe'
 export { MIN_RATIO, MAX_RATIO, clampRatio, collectPanes, collectTabIds, findPane, locateTab } from './core/tree'
 export { IdFactory, createIdFactory } from './core/ids'

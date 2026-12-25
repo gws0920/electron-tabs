@@ -197,7 +197,9 @@ npx vitest run --coverage   # 覆盖率（v8 provider；include src/**/*.ts，ex
 
 - **`split()` 必须带 `tabId`**，且该标签所在面板必须**还有别的标签**；否则返回 `null`
   （空面板会被不变量剪掉）。`exec` 会给出可读 error。
-- **固定标签不能关**：`isTabClosable` = `closable !== false && pinned !== true`；固定标签永远排在面板最前，
+- **固定标签只挡 API / 批量关闭**：`isTabClosable` = `closable !== false && pinned !== true`（`close` 默认 reason、
+  `closeOthers`、`closeAll`、`canClose` 用它）；用户显式关闭用 `isTabUserClosable` = `closable !== false`
+  （dom 层的 × / Delete / Ctrl+W 走 `close(id, 'user')`，固定标签也能关）。固定标签永远排在面板最前，
   `open` / `move` 的 `index` 会被夹到固定区边界。
 - **幂等即 `rev` 不变**：`update()` 无实际变化、`move()` 同面板同位置、`setRatio()` 同值、`setLayout()` 同值、
   `activate()` 已激活且已聚焦，都返回 `true` 但**不提交、不发事件、不递增 `rev`**；构造期的初始 `tabs` 也不算变更（`rev` 归零）。

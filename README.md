@@ -113,7 +113,7 @@ npm i @gws0920/electron-tabs
 
 | 字段 | 类型 / 可选值 | 默认 | 含义 |
 |---|---|---|---|
-| `classNames` | `ClassNames` | `{}` | 22 个槽位的**追加**类名（不是替换）；同一引用才重新下发 |
+| `classNames` | `ClassNames` | `{}` | 23 个槽位的**追加**类名（不是替换）；同一引用才重新下发 |
 | `renderers` | `TabsRenderers` | 无 | `icon` / `tab` / `empty` 三个重绘钩子 |
 | `animate` | `boolean` | `true` | 动画总开关 |
 | `tearOffThreshold` | `number`（px） | `24` | 指针离开**所有** `.et-root` 且超过该距离 → 判定拖出窗口 |
@@ -141,7 +141,7 @@ npm i @gws0920/electron-tabs
 | `empty` | `() => string \| Node` | — | 渲染进 `.et-empty`（面板无标签时） |
 
 `classNames` 槽位（追加语义，最终类名 = 库类名 + 空格 + 你的类名）：
-`root`（根）· `strip`（标签条）· `tabs`（滚动容器）· `tab` · `tabActive`（仅激活时加）· `tabPinned`（仅固定时加）· `tabIcon` · `tabTitle` · `close` · `badge` · `progress` · `spinner` · `newTab` · `pane` · `paneActive`（仅焦点面板加）· `content` · `gutter` · `dropZone` · `insertLine` · `ghost` · `empty` · `sep`（固定 / 普通标签分隔）。
+`root`（根）· `strip`（标签条）· `tabs`（滚动容器）· `tab` · `tabActive`（仅激活时加）· `tabPinned`（仅固定时加）· `tabIcon` · `tabTitle` · `pin`（固定图标）· `close` · `badge` · `progress` · `spinner` · `newTab` · `pane` · `paneActive`（仅焦点面板加）· `content` · `gutter` · `dropZone` · `insertLine` · `ghost` · `empty` · `sep`（固定 / 普通标签分隔）。
 
 ### 3. `TabsStore`
 
@@ -164,7 +164,7 @@ new TabsStore(options?: TabsStoreOptions, hooks?: { onListenerError?: (error, ty
 | 方法 | 签名 | 成功返回 | 失败返回 | 备注 |
 |---|---|---|---|---|
 | `open` | `(input: OpenInput) => TabId` | 新建或复用的 id | `''` | 字段类型非法 / `paneId` 不存在 / `id` 已占用 → `''`；`title` 缺省用 `url`；`progress` 夹到 `0~1`；`activate`（默认 `true`）；`index` 夹紧（固定标签恒在前）；`dedupe: false` 强制新建 |
-| `close` | `(tabId, reason: 'api' \| 'user' = 'api') => boolean` | `true` | `false` | 固定 / `closable: false` 不可关闭 |
+| `close` | `(tabId, reason: 'api' \| 'user' = 'api') => boolean` | `true` | `false` | `reason: 'api'`（默认）拒绝固定 / `closable: false`；`reason: 'user'`（用户点 × / 快捷键）只受 `closable` 约束，**固定标签也能关** |
 | `closeOthers` | `(tabId) => TabId[]` | 被关的 id | `[]` | 只关**该标签所在面板**的其它可关闭标签 |
 | `closeAll` | `(paneId?) => TabId[]` | 被关的 id | `[]` | 省略 `paneId` = 所有面板；跳过固定 / 不可关闭 |
 | `activate` | `(tabId) => boolean` | `true` | `false` | 已激活且焦点面板已是它 → `true` 但不提交 |
@@ -311,7 +311,7 @@ el.options = {
 ```
 
 - **颜色 / 字体 / 圆角 / 尺寸 / 动效**：覆盖 `--et-*` CSS 变量（`--et-strip` `--et-accent` `--et-radius` `--et-font` `--et-strip-height` …），完整清单与深浅色取值见 [docs/THEMING.md](docs/THEMING.md)。
-- **类名**：`classNames` 是**追加**语义，不是替换——库的结构钩子（`.et-*`）负责分隔线、焦点环、spinner、进度条、命中区，整体替换会让这些能力失效；要彻底换皮请改变量或用 `renderers`。22 个槽位见 [API 参考 §2](#2-eloptions)。
+- **类名**：`classNames` 是**追加**语义，不是替换——库的结构钩子（`.et-*`）负责分隔线、焦点环、spinner、进度条、命中区，整体替换会让这些能力失效；要彻底换皮请改变量或用 `renderers`。23 个槽位见 [API 参考 §2](#2-eloptions)。
 - **主题**：`document.documentElement.dataset.theme = 'dark'`（或给 `<et-tabs>` 加 `data-theme`）。
 - **布局**：`store.setLayout('side')`；给元素加 `layout="side"` 只在 **store 已绑定**时生效（渲染以快照为准）。
 
@@ -431,7 +431,7 @@ const log = createEventLog(store, { limit: 50 }) // { entries, dispose() }：最
 1. 先读状态再决定命令，**id 只能来自快照**，不要自己编造。
 2. `split` 必须带 `tabId`，且它所在面板必须还有别的标签（空面板会被自动清理）。
 3. `ratio` 只能取 `0.05 ~ 0.95`；`edge` 只能是 `left` / `right` / `top` / `bottom`；`layout` 只能是 `top` / `side`。
-4. 固定（pinned）标签不能 `close`，先 `set-pinned` 取消固定。
+4. 固定（pinned）标签不能被 `close`（AI 走 api 通道），先 `set-pinned` 取消固定；用户在界面上点 × 则可以直接关掉。
 5. `rev` 没变说明什么都没发生（幂等），不必重试；命令失败看 `error` 改参数重试即可。
 
 ### 边界

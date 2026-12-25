@@ -92,6 +92,22 @@ const rectOf = (page, selector) =>
     return { x: r.x, y: r.y, w: r.width, h: r.height, cx: r.x + r.width / 2, cy: r.y + r.height / 2, right: r.right, bottom: r.bottom }
   }, selector)
 
+/**
+ * 拖拽**起点**：先把标签滚进标签条的可见区再取中心。
+ * 窄面板里标签条会横向滚动，标签可能有一半在滚动容器外 —— 直接取中心会点到别的元素上，拖拽根本不会开始。
+ */
+const dragPointOf = (page, selector) =>
+  page.evaluate((sel) => {
+    const el = document.querySelector(sel)
+    if (!el) return null
+    el.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+    const r = el.getBoundingClientRect()
+    const strip = el.closest('.et-tabs')?.getBoundingClientRect()
+    const cx = strip ? Math.min(Math.max(r.x + r.width / 2, strip.x + 6), strip.right - 6) : r.x + r.width / 2
+    const cy = r.y + r.height / 2
+    return { x: cx, y: cy, cx, cy }
+  }, selector)
+
 async function drag(page, from, to, { steps = 16, pause = 12, hold = 120, after = 320 } = {}) {
   await page.mouse.move(from.x, from.y)
   await page.mouse.down()
@@ -175,10 +191,38 @@ try {
     page1,
   )
   check(
-    '标签条由库渲染（.et-tab / .et-newtab / .et-close）',
+    '标签条由库渲染（.et-tab / .et-newtab / .et-close / 固定标签的 .et-pin）',
     (await page.locator('#tabs .et-tab').count()) === 5 &&
       (await page.locator('#tabs .et-newtab').count()) === 1 &&
-      (await page.locator('#tabs .et-tab:not([data-pinned="true"]) .et-close').count()) === 4,
+      (await page.locator('#tabs .et-tab .et-close').count()) === 5 &&
+      (await page.locator('#tabs .et-tab[data-pinned="true"] .et-pin').count()) === 1,
+  )
+
+  const titles = await page.evaluate(() =>
+    [...document.querySelectorAll('#tabs .et-tab')].map((tab) => {
+      const title = tab.querySelector('.et-tab-title')
+      const style = getComputedStyle(title)
+      return {
+        tab: tab.getAttribute('data-tab'),
+        text: title.textContent,
+        overflow: title.scrollWidth > title.clientWidth + 1,
+        truncated: title.getAttribute('data-truncated'),
+        mask: style.maskImage,
+        paddingLeft: getComputedStyle(tab).paddingInlineStart,
+        width: Math.round(tab.getBoundingClientRect().width),
+      }
+    }),
+  )
+  check(
+    '标题不被遮挡：没溢出的标题不带渐隐 mask（溢出的才带 data-truncated）',
+    titles.every((t) => t.overflow === (t.truncated === 'true')) &&
+      titles.every((t) => t.overflow || t.mask === 'none'),
+    titles,
+  )
+  check(
+    'TabItem 已加宽（左右内边距 10px、最小宽 56px）',
+    titles.every((t) => t.paddingLeft === '10px' && t.width >= 56),
+    titles.map((t) => ({ tab: t.tab, padding: t.paddingLeft, width: t.width })),
   )
   if (SHOTS) await page.screenshot({ path: path.join(SHOTS, 'verify-01-initial.png') })
 
@@ -210,7 +254,7 @@ try {
   )
 
   /* ---------- 3. 拖拽排序 ---------- */
-  const from1 = await rectOf(page, '#tabs .et-tab[data-tab="t4"]')
+  const from1 = await dragPointOf(page, '#tabs .et-tab[data-tab="t4"]')
   const to1 = await rectOf(page, '#tabs .et-tab[data-tab="t2"]')
   await drag(page, { x: from1.cx, y: from1.cy }, { x: to1.x + 4, y: to1.cy })
   const s1 = await snap(page)
@@ -219,7 +263,7 @@ try {
 
   /* ---------- 4. 比例命中带：离边缘 80px 也能分屏 ---------- */
   const content1 = await rectOf(page, '.et-content:not([hidden])')
-  const t3 = await rectOf(page, '#tabs .et-tab[data-tab="t3"]')
+  const t3 = await dragPointOf(page, '#tabs .et-tab[data-tab="t3"]')
   await drag(page, { x: t3.cx, y: t3.cy }, { x: content1.right - 80, y: content1.cy })
   const s2 = await snap(page)
   check('离内容区右边缘 80px 松手 → 左右分屏（命中带按比例，不是固定 28px）', s2.panes.length === 2, {
@@ -232,7 +276,7 @@ try {
   const paneA = s2.panes[0].id
   const paneB = s2.panes[1].id
   const contentB = await rectOf(page, `.et-content[data-pane="${paneB}"]:not([hidden])`)
-  const t5 = await rectOf(page, '#tabs .et-tab[data-tab="t5"]')
+  const t5 = await dragPointOf(page, '#tabs .et-tab[data-tab="t5"]')
   await drag(page, { x: t5.cx, y: t5.cy }, { x: contentB.cx, y: contentB.cy })
   const s3 = await snap(page)
   const paneA3 = s3.panes.find((p) => p.id === paneA)
@@ -245,7 +289,7 @@ try {
 
   /* ---------- 6. 拖到自己的面板中间 → 不动 ---------- */
   const contentA = await rectOf(page, `.et-content[data-pane="${paneA}"]:not([hidden])`)
-  const t2 = await rectOf(page, '#tabs .et-tab[data-tab="t2"]')
+  const t2 = await dragPointOf(page, '#tabs .et-tab[data-tab="t2"]')
   await drag(page, { x: t2.cx, y: t2.cy }, { x: contentA.cx, y: contentA.cy })
   const s4 = await snap(page)
   check(
@@ -256,7 +300,7 @@ try {
   )
 
   /* ---------- 7. 拖拽护盾：越过阈值才出现，Esc 取消后消失 ---------- */
-  const sh = await rectOf(page, '#tabs .et-tab[data-tab="t2"]')
+  const sh = await dragPointOf(page, '#tabs .et-tab[data-tab="t2"]')
   await page.mouse.move(sh.cx, sh.cy)
   await page.mouse.down()
   await sleep(60)
@@ -284,7 +328,7 @@ try {
 
   /* ---------- 8. 嵌套分屏（先左右再上下） ---------- */
   const contentB2 = await rectOf(page, `.et-content[data-pane="${paneB}"]:not([hidden])`)
-  const t4 = await rectOf(page, '#tabs .et-tab[data-tab="t4"]')
+  const t4 = await dragPointOf(page, '#tabs .et-tab[data-tab="t4"]')
   await drag(page, { x: t4.cx, y: t4.cy }, { x: contentB2.cx, y: contentB2.bottom - 8 })
   const s6 = await snap(page)
   check('嵌套分屏（左右 + 上下）后仍是 5 个标签', s6.panes.length === 3 && s6.total === 5, {
@@ -296,7 +340,7 @@ try {
   /* ---------- 9. 源面板只剩一个标签 → 落到别的面板边缘是「移动」而不是分屏 ---------- */
   const single = s6.panes.find((p) => p.tabs.length === 1)
   const movingId = single.tabs[0]
-  const movingRect = await rectOf(page, `#tabs .et-tab[data-tab="${movingId}"]`)
+  const movingRect = await dragPointOf(page, `#tabs .et-tab[data-tab="${movingId}"]`)
   const contentA2 = await rectOf(page, `.et-content[data-pane="${paneA}"]:not([hidden])`)
   await drag(page, { x: movingRect.cx, y: movingRect.cy }, { x: contentA2.right - 8, y: contentA2.cy })
   const s7 = await snap(page)
@@ -356,13 +400,50 @@ try {
   await sleep(150)
   const pinned = await page.evaluate((id) => {
     const tab = document.querySelector(`#tabs .et-tab[data-tab="${id}"]`)
+    const title = tab?.querySelector('.et-tab-title')
+    const pin = tab?.querySelector('.et-pin')
+    const close = tab?.querySelector('.et-close')
+    const kids = [...(tab?.children ?? [])]
     return {
       attr: tab?.getAttribute('data-pinned'),
-      close: !!tab?.querySelector('.et-close'),
-      titleHidden: tab?.querySelector('.et-tab-title')?.hidden === true,
+      titleVisible: !!title && title.hidden === false && getComputedStyle(title).display !== 'none',
+      title: title?.textContent,
+      pin: !!pin,
+      pinAfterTitle: !!title && !!pin && kids.indexOf(title) < kids.indexOf(pin),
+      pinDisplay: pin ? getComputedStyle(pin).display : null,
+      close: !!close,
+      closeDisplay: close ? getComputedStyle(close).display : null,
     }
   }, target)
-  check('页面按钮「固定」→ data-pinned=true 且不再有关闭按钮', pinned.attr === 'true' && !pinned.close && pinned.titleHidden, pinned)
+  check(
+    '页面按钮「固定」→ 保留标题 + 右侧图钉，关闭按钮先隐藏',
+    pinned.attr === 'true' &&
+      pinned.titleVisible &&
+      pinned.pin &&
+      pinned.pinAfterTitle &&
+      pinned.pinDisplay === 'flex' &&
+      pinned.close &&
+      pinned.closeDisplay === 'none',
+    pinned,
+  )
+
+  await page.hover(`#tabs .et-tab[data-tab="${target}"]`)
+  await sleep(180)
+  const hovered = await page.evaluate((id) => {
+    const tab = document.querySelector(`#tabs .et-tab[data-tab="${id}"]`)
+    const pin = tab?.querySelector('.et-pin')
+    const close = tab?.querySelector('.et-close')
+    return {
+      pinDisplay: pin ? getComputedStyle(pin).display : null,
+      closeDisplay: close ? getComputedStyle(close).display : null,
+    }
+  }, target)
+  check(
+    'hover 固定标签 → 图钉换成 ×（关闭按钮）',
+    hovered.pinDisplay === 'none' && hovered.closeDisplay === 'flex',
+    hovered,
+  )
+
   await page.click(actSel('pin')) // 取消固定，恢复原状
   await sleep(120)
   await page.click(actSel('loading')) // 关掉 loading
@@ -468,7 +549,7 @@ try {
   /* ---------- 15. 拖出窗口 → 主进程新建 BrowserWindow ---------- */
   const victimId = order13[order13.length - 1]
   const victimTitle = (await snap(page)).titles[victimId]
-  const victimRect = await rectOf(page, `#tabs .et-tab[data-tab="${victimId}"]`)
+  const victimRect = await dragPointOf(page, `#tabs .et-tab[data-tab="${victimId}"]`)
   const viewport = page.viewportSize() ?? (await page.evaluate(() => ({ width: innerWidth, height: innerHeight })))
   const newWindowPromise = app.waitForEvent('window', { timeout: 15000 })
   // 拖到窗口外面（客户区坐标超出视口）

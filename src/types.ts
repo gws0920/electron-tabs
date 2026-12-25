@@ -308,6 +308,7 @@ export type SlotName =
   | 'tabPinned'
   | 'tabIcon'
   | 'tabTitle'
+  | 'pin'
   | 'close'
   | 'badge'
   | 'progress'

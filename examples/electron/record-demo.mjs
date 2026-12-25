@@ -294,6 +294,9 @@ try {
   await click(page, act('badge'), { settle: 500 })
   await click(page, act('badge'), { settle: 800 })
   await click(page, act('pin'), { settle: 900 })
+  // 固定后：标题保留，hover 标签时右侧图钉换成 ×
+  await hover(page, '#tabs .et-tab[data-tab="t2"]', { steps: 14, pause: 18 })
+  await sleep(800)
   await click(page, act('pin'), { settle: 500 })
   await click(page, act('loading'), { settle: 500 })
 

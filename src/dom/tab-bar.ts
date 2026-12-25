@@ -13,7 +13,7 @@
  *    50+ 标签时不会重建整棵树，焦点也不会丢。
  */
 
-import { findPane, isTabClosable } from '../core'
+import { findPane, isTabUserClosable } from '../core'
 import type {
   ClassNames,
   Layout,
@@ -25,7 +25,7 @@ import type {
   TabsStoreApi,
 } from '../types'
 import { cls, setClassNames, setContent, toElement } from './html'
-import { CLOSE_ICON_SVG, DEFAULT_ICON_SIZE, PLUS_ICON_SVG, renderIcon } from './icons'
+import { CLOSE_ICON_SVG, DEFAULT_ICON_SIZE, PIN_ICON_SVG, PLUS_ICON_SVG, renderIcon } from './icons'
 
 /** `<et-tabs>` 下发给标签条的定制项 */
 export interface TabBarOptions {
@@ -55,13 +55,11 @@ const TABS_LAYOUT: Record<Layout, string> = {
 /** 标签：::before 归样式层的分隔线，状态层一律放 ::after */
 const TAB_BASE = [
   'et-tab group relative flex shrink-0 items-center gap-1.5 touch-none',
-  'h-strip px-2 font-et-ui text-tab text-ink-2',
+  'h-strip px-2.5 font-et-ui text-tab text-ink-2',
   'min-w-[var(--et-tab-min)] max-w-[var(--et-tab-max)]',
   "after:pointer-events-none after:absolute after:inset-0 after:content-[''] after:bg-ink after:opacity-0",
   'hover:after:opacity-8 active:after:opacity-10',
   'aria-selected:bg-content aria-selected:text-ink',
-  'data-[pinned=true]:w-[var(--et-tab-pinned)] data-[pinned=true]:min-w-[var(--et-tab-pinned)]',
-  'data-[pinned=true]:max-w-[var(--et-tab-pinned)] data-[pinned=true]:justify-center data-[pinned=true]:px-0',
 ].join(' ')
 const TAB_LAYOUT: Record<Layout, string> = {
   top: 'rounded-t-tab',
@@ -76,6 +74,21 @@ const CLOSE_BASE = [
   'opacity-0 transition-opacity group-hover:opacity-100 group-aria-selected:opacity-100',
   'hover:bg-ink/10 hover:text-ink',
 ].join(' ')
+
+/**
+ * 固定标签的关闭按钮：平时不占位（`hidden`），hover / 聚焦标签时才顶替图钉出现。
+ * 与普通标签的差别只在这里——普通标签的关闭按钮一直在 DOM 里、靠 opacity 显隐。
+ */
+const CLOSE_PINNED = [
+  'et-close hidden h-4 w-4 items-center justify-center rounded-full text-ink-3',
+  'group-hover:flex group-focus-within:flex',
+  'hover:bg-ink/10 hover:text-ink',
+].join(' ')
+
+/** 固定标签右侧的图钉图标（装饰性，`aria-hidden`） */
+const PIN_BASE = 'et-pin flex h-4 w-4 items-center justify-center text-ink-3'
+/** 有关闭按钮时，hover / 聚焦标签就把图钉收起来，让位给 × */
+const PIN_HIDE_ON_HOVER = 'group-hover:hidden group-focus-within:hidden'
 
 const BADGE_BASE = 'et-badge flex shrink-0 items-center justify-center rounded-full'
 const BADGE_KIND: Record<'dot' | 'count', string> = {
@@ -118,6 +131,7 @@ interface TabParts {
   icon: HTMLElement
   title: HTMLElement
   badge: HTMLElement
+  pin: HTMLElement
   close: HTMLButtonElement
   progress: HTMLElement
 }
@@ -141,6 +155,8 @@ export class EtTabBar extends Base {
   private _newTabEl: HTMLButtonElement | null = null
   private _lineEl: HTMLElement | null = null
   private _sepEl: HTMLElement | null = null
+  /** 尺寸变化时重新判定标题是否被截断（窗口缩放 / 标签条宽度变化） */
+  private _ro: ResizeObserver | null = null
 
   /** tabId → 标签根元素（keyed reconcile 的核心） */
   private _tabEls = new Map<TabId, HTMLElement>()
@@ -192,6 +208,10 @@ export class EtTabBar extends Base {
   connectedCallback(): void {
     this._connected = true
     this.ensureSkeleton()
+    if (!this._ro && typeof ResizeObserver !== 'undefined') {
+      this._ro = new ResizeObserver(() => this.syncTruncation())
+      this._ro.observe(this)
+    }
     if (!this._wired) {
       this._wired = true
       this.addEventListener('click', this.onClick)
@@ -204,6 +224,8 @@ export class EtTabBar extends Base {
 
   disconnectedCallback(): void {
     this._connected = false
+    this._ro?.disconnect()
+    this._ro = null
     this.unbind()
   }
 
@@ -331,6 +353,27 @@ export class EtTabBar extends Base {
       }
       tabsEl.insertBefore(node, ref)
     }
+
+    this.syncTruncation()
+  }
+
+  /**
+   * 判定每个标题是否**真的**被截断，写成 `data-truncated`。
+   *
+   * 样式层只在 `data-truncated="true"` 时给标题加尾部渐隐 mask —— 否则没溢出的标题
+   * 右侧也会被渐隐吃掉一截（看起来像被遮挡）。这里读一次布局即可算完所有标题。
+   */
+  private syncTruncation(): void {
+    for (const parts of this._parts.values()) {
+      const title = parts.title
+      if (!title.isConnected) continue
+      const truncated = title.scrollWidth > title.clientWidth + 1
+      if (truncated) {
+        if (title.getAttribute('data-truncated') !== 'true') title.setAttribute('data-truncated', 'true')
+      } else if (title.hasAttribute('data-truncated')) {
+        title.removeAttribute('data-truncated')
+      }
+    }
   }
 
   /** 拿到（必要时创建）某个 tabId 的标签元素，并更新它的内容 */
@@ -375,10 +418,14 @@ export class EtTabBar extends Base {
     const close = document.createElement('button')
     close.type = 'button'
     close.innerHTML = CLOSE_ICON_SVG
+    const pin = document.createElement('span')
+    pin.setAttribute('aria-hidden', 'true')
+    pin.innerHTML = PIN_ICON_SVG
     const parts: TabParts = {
       icon: document.createElement('span'),
       title: document.createElement('span'),
       badge: document.createElement('i'),
+      pin,
       close,
       progress: document.createElement('span'),
     }
@@ -423,7 +470,8 @@ export class EtTabBar extends Base {
     el.setAttribute('tabindex', active ? '0' : '-1')
     el.setAttribute('data-pinned', tab.pinned === true ? 'true' : 'false')
     el.setAttribute('data-loading', tab.loading === true ? 'true' : 'false')
-    el.setAttribute('data-closable', isTabClosable(tab) ? 'true' : 'false')
+    // data-closable 描述的是「用户能不能关掉它」：固定标签也能被用户显式关闭
+    el.setAttribute('data-closable', isTabUserClosable(tab) ? 'true' : 'false')
   }
 
   private updateDefaultTab(
@@ -438,7 +486,7 @@ export class EtTabBar extends Base {
     const parts = this._parts.get(id)
     if (!parts) return
     const pinned = tab.pinned === true
-    const closable = isTabClosable(tab)
+    const closable = isTabUserClosable(tab)
 
     setClassNames(
       el,
@@ -482,11 +530,10 @@ export class EtTabBar extends Base {
       }
     }
 
-    /* 标题：固定标签只显示图标（标题节点仍在 DOM 里，便于 AI / 宿主读取） */
+    /* 标题：固定标签也照常显示标题（固定只是排序与批量关闭的语义，不影响可读性） */
     setClassNames(parts.title, cls(TITLE_BASE, cn.tabTitle))
     const title = typeof tab.title === 'string' ? tab.title : ''
     if (parts.title.textContent !== title) parts.title.textContent = title
-    parts.title.hidden = pinned
     children.push(parts.title)
 
     /* 徽标 */
@@ -502,9 +549,15 @@ export class EtTabBar extends Base {
       children.push(parts.badge)
     }
 
-    /* 关闭按钮：只读 store 的判定（closable !== false && !pinned） */
+    /* 固定图标：只在固定标签上出现，排在标题 / 徽标之后、关闭按钮的位置 */
+    if (pinned) {
+      setClassNames(parts.pin, cls(PIN_BASE, closable ? PIN_HIDE_ON_HOVER : null, cn.pin))
+      children.push(parts.pin)
+    }
+
+    /* 关闭按钮：用户显式关闭（closable !== false；固定标签 hover / 聚焦时才出现） */
     if (closable) {
-      setClassNames(parts.close, cls(CLOSE_BASE, cn.close))
+      setClassNames(parts.close, cls(pinned ? CLOSE_PINNED : CLOSE_BASE, cn.close))
       parts.close.setAttribute('aria-label', `关闭 ${id}`)
       children.push(parts.close)
     }

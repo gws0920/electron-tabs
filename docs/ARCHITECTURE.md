@@ -47,7 +47,7 @@ examples/electron-vue/  # 原应用，迁移为示例（只读参考，不属于
 - **不可变更新**：`getSnapshot()` 每次返回**新的**对象（结构共享即可），便于比较与回放；`rev` 每次变更 +1。
 - **树不变量**（见 `types.ts` 注释）：无空面板、无单孩子 split、tab 全局唯一、`activeId` 合法、根至少一个面板。所有写操作结束后必须跑一遍 `normalize`。
 - **id**：`t1/t2…`、`p1/p2…`、`s1/s2…`，由 `ids.ts` 的计数器生成，**禁止 `Math.random` / `Date.now`**（保证测试可复现）。
-- **固定标签**：`pinned` 的标签永远排在面板最前，且不显示关闭按钮（除非 `closable: true`）。
+- **固定标签**：`pinned` 的标签永远排在面板最前；标题照常显示，右侧是图钉图标，hover / 聚焦时换成关闭按钮（`closable: false` 时不出现）。API / 批量关闭（`close` 默认 reason、`closeOthers`、`closeAll`）仍然跳过固定标签，用户显式关闭（`close(id, 'user')`）可以关掉它。
 - **去重**：`dedupe` 默认按完整 URL（`pathname + search + hash`，去掉尾部斜杠）；可用 `DedupeOptions` 或自定义函数覆盖；`open()` 命中已有标签时**激活它**并返回其 id，事件 `tab-open` 的 `reused: true`。
 - **事件**：先改状态、再发事件；`change` 最后发。所有命令在非法输入时返回 `false` / `null`，**不抛异常**（AI 调用不能被异常打断），`exec` 层负责把失败转成 `{ ok:false, error }`。
 - **`detach`**：跨窗口移交用，移除标签但不发 `tab-close`。

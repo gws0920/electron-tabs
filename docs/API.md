@@ -28,9 +28,9 @@
 
 | 入口 | 用途 | 主要导出 |
 |---|---|---|
-| `@gws0920/electron-tabs` | 主入口：状态 + 元素类 + AI 视图 + 全部类型 | `TabsStore` `isTabClosable` `EtTabs` `EtTabBar` `defineTabs` `defineTabBar` `getManifest` `exec` `describe` `getState` `createEventLog` `deepFreeze` `COMMAND_TYPES` `EVENT_TYPES` `DEFAULT_EVENT_LOG_LIMIT` `normalizeUrl` `createDedupeKey` `defaultDedupeKey` `DEDUPE_BASE` `MIN_RATIO` `MAX_RATIO` `clampRatio` `collectPanes` `collectTabIds` `findPane` `locateTab` `IdFactory` `createIdFactory` + `export type * from './types'` |
+| `@gws0920/electron-tabs` | 主入口：状态 + 元素类 + AI 视图 + 全部类型 | `TabsStore` `isTabClosable` `isTabUserClosable` `EtTabs` `EtTabBar` `defineTabs` `defineTabBar` `getManifest` `exec` `describe` `getState` `createEventLog` `deepFreeze` `COMMAND_TYPES` `EVENT_TYPES` `DEFAULT_EVENT_LOG_LIMIT` `normalizeUrl` `createDedupeKey` `defaultDedupeKey` `DEDUPE_BASE` `MIN_RATIO` `MAX_RATIO` `clampRatio` `collectPanes` `collectTabIds` `findPane` `locateTab` `IdFactory` `createIdFactory` + `export type * from './types'` |
 | `@gws0920/electron-tabs/define` | **副作用入口**：注册 `<et-tabs>` 与 `<et-tab-bar>` | `defineTabBar` `defineTabs`（同时执行一次注册） |
-| `@gws0920/electron-tabs/core` | 零 DOM 的状态层（可在主进程 / Node / Worker 用） | `TabsStore` `isTabClosable` `Emitter` `IdFactory` `createIdFactory` `createDedupeKey` `defaultDedupeKey` `normalizeUrl` `hasDedupeUrl` `DEDUPE_BASE` + `tree.ts` 全部纯函数（`MIN_RATIO` `MAX_RATIO` `clampRatio` `cloneNode` `cloneTab` `collectPanes` `collectTabIds` `deepClone` `findOrphanTabs` `findPane` `findPaneOfTab` `findSplit` `isPane` `isSplit` `locateTab` `normalizeTree` `replaceNode`）+ 契约类型转发 |
+| `@gws0920/electron-tabs/core` | 零 DOM 的状态层（可在主进程 / Node / Worker 用） | `TabsStore` `isTabClosable` `isTabUserClosable` `Emitter` `IdFactory` `createIdFactory` `createDedupeKey` `defaultDedupeKey` `normalizeUrl` `hasDedupeUrl` `DEDUPE_BASE` + `tree.ts` 全部纯函数（`MIN_RATIO` `MAX_RATIO` `clampRatio` `cloneNode` `cloneTab` `collectPanes` `collectTabIds` `deepClone` `findOrphanTabs` `findPane` `findPaneOfTab` `findSplit` `isPane` `isSplit` `locateTab` `normalizeTree` `replaceNode`）+ 契约类型转发 |
 | `@gws0920/electron-tabs/ai` | 零 DOM 的 AI 视图 | `getManifest` `exec` `describe` `getState` `createEventLog` `deepFreeze` `COMMAND_SPECS` `COMMAND_TYPES` `EVENT_TYPES` `MANIFEST_NAME` `MANIFEST_VERSION` `MANIFEST_DESCRIPTION` `DEFAULT_EVENT_LOG_LIMIT` + 类型 `CommandSpec` `FieldSpec` `JsonSchemaType` `TabsEventLog` `TabsEventLogEntry` |
 | `@gws0920/electron-tabs/electron/main` | 主进程窗口管理器 | `createTabsWindowManager` `createTabsIpcChannels` `TABS_IPC` `DEFAULT_TABS_IPC_PREFIX` `isTabState` `isTabsSnapshot` + 全部结构化接口类型 |
 | `@gws0920/electron-tabs/electron/preload` | 预加载白名单桥 | `exposeTabsBridge` `createTabsBridge` `createTabsBridgeChannels` `TABS_BRIDGE_CHANNELS` `resetTabsBridgeRegistry` + 类型 |
@@ -87,8 +87,9 @@
             <div class="et-tab" role="tab" data-tab="t1" aria-selected="true|false" tabindex="0|-1"
                  data-pinned="true|false" data-loading="true|false" data-closable="true|false">
               <span class="et-tab-icon">…</span>
-              <span class="et-tab-title">…</span>
+              <span class="et-tab-title" [data-truncated="true"]>…</span>
               <i class="et-badge" data-tone="danger|accent|warning|success" data-type="dot|count">…</i>
+              <span class="et-pin" aria-hidden="true">…</span>   <!-- 仅固定标签 -->
               <button class="et-close" type="button" aria-label="关闭 t1">…</button>
               <span class="et-progress" style="--et-progress: .62"></span>
             </div>
@@ -147,9 +148,10 @@
 
 **渲染规则**
 
-- 关闭按钮只在 `isTabClosable(tab)`（`closable !== false && pinned !== true`）时渲染。
+- 关闭按钮在 `isTabUserClosable(tab)`（`closable !== false`，**固定标签也有**）时渲染；`data-closable` 用同一个判断。
 - `loading === true` 时用 `.et-spinner` 顶替图标。
-- 固定标签只显示图标（`.et-tab-title` 仍在 DOM 里但 `hidden`）。
+- 固定标签**照常显示标题**，标题右侧多一个 `.et-pin` 图钉（`aria-hidden`）；hover / 聚焦标签时图钉隐藏、关闭按钮（×）出现在同一位置。
+- 标题真的溢出时在 `.et-tab-title` 上写 `data-truncated="true"`，样式层只在此时加尾部渐隐（没溢出的标题不会被遮掉一截）。
 - 徽标：`type: 'dot'` 渲染空文本；`type: 'count'` 显示 `n`，`n > 99` 显示 `99+`；`tone` 缺省按 `danger`。
 - 进度条：仅当 `progress` 是有限数时渲染，值夹到 `0..1`，宽度**只**由行内 `--et-progress` 驱动。
 - 图标（`renderers.icon` → 默认）：图片 URL（`http(s)://` / `data:image/` / `file://` / `/` / `./` / `../` 前缀，或 `.png/.jpg/.jpeg/.gif/.svg/.webp/.avif/.ico/.bmp` 扩展名）→ `<img>`；其它字符串 → 字符 span（emoji / 字符）；没有 `icon` → 标题首个非空白字符（大写）字母头像；标题也为空 → 不渲染图标。默认尺寸 `16px`。
@@ -157,7 +159,7 @@
 
 ### 2.3 `classNames` 槽位（追加语义）
 
-`ClassNames = Partial<Record<SlotName, string>>`，共 **22** 个槽位（`src/types.ts`）：
+`ClassNames = Partial<Record<SlotName, string>>`，共 **23** 个槽位（`src/types.ts`）：
 
 | 槽位 | 作用元素 | 由谁写入 | 备注 |
 |---|---|---|---|
@@ -169,6 +171,7 @@
 | `tabPinned` | 固定的 `.et-tab` | tab-bar | **状态追加**槽位（仅固定时加） |
 | `tabIcon` | `.et-tab-icon` | tab-bar | 图标容器 |
 | `tabTitle` | `.et-tab-title` | tab-bar | 标题 |
+| `pin` | `.et-pin` | tab-bar | 固定标签右侧的图钉图标（仅固定标签渲染） |
 | `close` | `.et-close` | tab-bar | 关闭按钮 |
 | `badge` | `.et-badge` | tab-bar | 徽标 |
 | `progress` | `.et-progress` | tab-bar | 进度条 |
@@ -198,7 +201,7 @@
 
 | 字段 | 类型 | 可选值 / 默认 | 含义 | 备注 |
 |---|---|---|---|---|
-| `classNames` | `ClassNames` | 可选；默认 `{}` | 22 个槽位的追加类名（见 §2.3） | 同一引用才会重新下发；换引用会触发 tab-bar setter |
+| `classNames` | `ClassNames` | 可选；默认 `{}` | 23 个槽位的追加类名（见 §2.3） | 同一引用才会重新下发；换引用会触发 tab-bar setter |
 | `renderers` | `TabsRenderers` | 可选；默认无 | 重绘钩子（见下表） | — |
 | `animate` | `boolean` | `true`（默认）/ `false` | 是否启用动画 | 被 `animate` 属性覆盖；系统 `prefers-reduced-motion: reduce` 时无论如何都降级为瞬时 |
 | `tearOffThreshold` | `number`（px） | 默认 `24`（`DEFAULT_TEAR_OFF_THRESHOLD`） | 指针离开**所有** `.et-root` 且距离超过该值才判定「拖出窗口」 | 只影响拖拽命中，不影响状态 |
@@ -269,7 +272,7 @@ class TabsStore implements TabsStoreApi {
 | `getPane` | `(paneId: PaneId) => PaneNode \| undefined` | 面板副本（含 `tabs` 数组拷贝） | 不存在 → `undefined` |
 | `findTabByUrl` | `(url: string) => TabState \| undefined` | 归一化后命中的标签副本 | 空串 / 非字符串 → `undefined`；去重关闭时退化为完全相等 |
 | `locate` | `(tabId: TabId) => TabLocation \| undefined` | `{ paneId, index }` | 不在树里 → `undefined` |
-| `canClose` | `(tabId: TabId) => boolean` | 该标签当前能否被关闭 | **附加能力**（不在 `TabsStoreApi` 里），等价于 `isTabClosable(getTab(id))` |
+| `canClose` | `(tabId: TabId) => boolean` | 该标签当前能否被 **API / 批量**关闭 | **附加能力**（不在 `TabsStoreApi` 里），等价于 `isTabClosable(getTab(id))`；固定标签返回 `false`（用户显式关闭不受此限） |
 | `toJSON` | `() => TabsSnapshot` | 同 `getSnapshot()` | 可直接 `JSON.stringify` |
 
 ### 4.3 订阅
@@ -288,7 +291,7 @@ class TabsStore implements TabsStoreApi {
 | 方法 | 签名 | 成功返回 | 失败返回 | rev | 事件 | 关键行为 |
 |---|---|---|---|---|---|---|
 | `open` | `(input: OpenInput) => TabId` | 新建或**复用**的 `tabId` | `''` | `+1`（复用且焦点未变时不变） | `tab-open`（`reused` 标记）→ 被淘汰标签的 `tab-close` → `tab-activate` → `pane-remove` → `pane-activate` → `change('open')` | 见下方详述 |
-| `close` | `(tabId: TabId, reason: 'api' \| 'user' = 'api') => boolean` | `true` | `false`（不存在 / 不可关闭 / 非字符串） | `+1` | `tab-close`（`reason`）→ `tab-activate`（激活项变化时）→ `pane-remove` → `pane-activate` → `change('close')` | 固定标签与 `closable: false` 不可关闭；关掉激活标签后由「顶替它位置的 / 前一个」接替 |
+| `close` | `(tabId: TabId, reason: 'api' \| 'user' = 'api') => boolean` | `true` | `false`（不存在 / 不可关闭 / 非字符串） | `+1` | `tab-close`（`reason`）→ `tab-activate`（激活项变化时）→ `pane-remove` → `pane-activate` → `change('close')` | `reason: 'api'`（默认）拒绝固定标签与 `closable: false`；`reason: 'user'`（用户点 × / Delete / Ctrl+W）只受 `closable` 约束，**固定标签也能关**；关掉激活标签后由「顶替它位置的 / 前一个」接替 |
 | `closeOthers` | `(tabId: TabId) => TabId[]` | 被关闭的 id 数组 | `[]`（标签不存在 / 没有可关的） | 有变化才 `+1` | 每个 `tab-close`（`reason: 'api'`）→ `tab-activate`（若变化）→ … → `change('close-others')` | 只作用于该标签**所在面板**；跳过固定 / 不可关闭；成功时把目标标签设为面板激活项 |
 | `closeAll` | `(paneId?: PaneId) => TabId[]` | 被关闭的 id 数组 | `[]`（面板不存在 / 没有可关的） | 有变化才 `+1` | 每个 `tab-close`（`reason: 'api'`）→ 各面板 `tab-activate` → `pane-remove` → `pane-activate` → `change('close-all')` | 省略 `paneId` = 所有面板；跳过固定 / 不可关闭；全部关光时保留一个空面板 |
 | `activate` | `(tabId: TabId) => boolean` | `true` | `false`（不在树里） | 已是激活且焦点面板已是它 → **不变**；否则 `+1` | `tab-activate` → `pane-activate`（焦点面板变化时）→ `change('activate')` | 会把焦点面板移到该标签所在面板 |
@@ -311,7 +314,7 @@ class TabsStore implements TabsStoreApi {
 | `title` | `string` | 缺省用 `url`，再缺省 `''` | 非字符串 → 失败 |
 | `url` | `string` | 无 | 去重键来源；非字符串 → 失败 |
 | `icon` | `string` | 无 | emoji / 字符 / 图片 URL，交给 `renderers.icon` 解释 |
-| `pinned` | `boolean` | `false` | 固定标签排在面板最前且不可关闭 |
+| `pinned` | `boolean` | `false` | 固定标签排在面板最前；API / 批量关闭跳过它，用户点 × 仍可关闭 |
 | `loading` | `boolean` | `false` | 显示 spinner |
 | `progress` | `number \| null` | 不显示 | `0~1`，超出自动夹紧；`null` = 不显示；非有限数 → 失败 |
 | `badge` | `Badge \| null` | 无 | 结构非法 → 失败（见 §5） |
@@ -336,7 +339,8 @@ class TabsStore implements TabsStoreApi {
 
 | 导出 | 签名 / 值 | 说明 |
 |---|---|---|
-| `isTabClosable` | `(tab: Partial<TabState> \| null \| undefined) => boolean` | `closable !== false && pinned !== true`；dom 层渲染关闭按钮用同一判断 |
+| `isTabClosable` | `(tab: Partial<TabState> \| null \| undefined) => boolean` | `closable !== false && pinned !== true`；`close` 默认 reason / `closeOthers` / `closeAll` / `canClose` 用它 |
+| `isTabUserClosable` | `(tab: Partial<TabState> \| null \| undefined) => boolean` | `closable !== false`（固定标签也算可关）；`close(id, 'user')`、dom 层的关闭按钮与 `data-closable` 用它 |
 | `MIN_RATIO` / `MAX_RATIO` | `0.05` / `0.95` | 分屏比例合法区间 |
 | `clampRatio` | `(ratio: number) => number` | 非有限数 → `0.5`，否则夹到区间 |
 | `collectPanes` / `collectTabIds` | `(root) => PaneNode[]` / `(root) => TabId[]` | 深度优先（左→右 / 上→下） |
@@ -387,7 +391,7 @@ class TabsStore implements TabsStoreApi {
 | `loading` | `boolean` | 默认 `false` | 加载中 | 用 `.et-spinner` 顶替图标 |
 | `progress` | `number \| null` | `0 ~ 1`；`null` / `undefined` = 不显示 | 进度条 | store 与 dom 都会夹到 `0..1`；宽度由行内 `--et-progress` 驱动 |
 | `badge` | `Badge \| null` | 可选 | 提醒标记 | 见下 |
-| `closable` | `boolean` | 默认 `true`（固定标签实际不可关闭） | 是否可关闭 | 判定统一走 `isTabClosable` |
+| `closable` | `boolean` | 默认 `true` | 是否可关闭 | API / 批量关闭走 `isTabClosable`（固定标签也拒绝）；用户显式关闭走 `isTabUserClosable`（只看这个字段） |
 | `meta` | `Record<string, unknown>` | 可选 | 宿主自定义数据 | 库不解释；深拷贝保存 / 比较 |
 
 `Badge`：
@@ -664,9 +668,8 @@ import { getManifest, exec, describe, getState, createEventLog, deepFreeze,
 | `--et-strip-height` | 标签高度（token `--spacing-strip`，工具类 `h-strip`） | `34px` | `<length>` |
 | `--et-strip-padding` | 标签条上下内边距（顶部布局） | `6px` | `<length>` |
 | `--et-radius` | 圆角（token `--radius-tab`，`rounded-tab` / `rounded-t-tab`） | `8px` | `<length>` |
-| `--et-tab-min` | 标签最小宽 | `44px` | `<length>` |
-| `--et-tab-max` | 标签最大宽 | `232px` | `<length>` |
-| `--et-tab-pinned` | 固定标签宽度（同时作为 min / max） | `38px` | `<length>` |
+| `--et-tab-min` | 标签最小宽 | `56px` | `<length>` |
+| `--et-tab-max` | 标签最大宽 | `264px` | `<length>` |
 | `--et-sidebar-width` | 侧栏布局的标签条宽度（**已声明但当前没有任何规则引用**，见待确认清单） | `208px` | `<length>` |
 | `--et-gutter-size` | 分隔条命中区宽度；dom 层按它的一半扣减分屏比例 | `6px` | `<length>` |
 | `--et-z-ghost` | `.et-ghost` 的 `z-index`（挂在 `body` 上） | `50` | `<integer>` |

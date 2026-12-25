@@ -203,7 +203,7 @@ describe('et-tab-bar · 渲染结构', () => {
     expect([...el.classList].some(c => c.includes('before:'))).toBe(false)
   })
 
-  it('should render the close button only when the tab can be closed', () => {
+  it('should render the close button whenever the user may close the tab', () => {
     const store = new TabsStore({
       tabs: [
         { title: 'normal' },
@@ -213,9 +213,11 @@ describe('et-tab-bar · 渲染结构', () => {
     })
     const bar = mount(store)
     expect(tabEl(bar, 't1')?.querySelector('.et-close')).not.toBeNull()
-    expect(tabEl(bar, 't2')?.querySelector('.et-close')).toBeNull()
+    // 固定标签也能被用户显式关掉（hover 时图钉换成 ×）
+    expect(tabEl(bar, 't2')?.querySelector('.et-close')).not.toBeNull()
     expect(tabEl(bar, 't3')?.querySelector('.et-close')).toBeNull()
-    expect(tabEl(bar, 't2')?.getAttribute('data-closable')).toBe('false')
+    expect(tabEl(bar, 't1')?.getAttribute('data-closable')).toBe('true')
+    expect(tabEl(bar, 't2')?.getAttribute('data-closable')).toBe('true')
     expect(tabEl(bar, 't3')?.getAttribute('data-closable')).toBe('false')
   })
 
@@ -225,6 +227,60 @@ describe('et-tab-bar · 渲染结构', () => {
     expect(close.classList.contains('opacity-0')).toBe(true)
     expect(close.classList.contains('group-hover:opacity-100')).toBe(true)
     expect(close.classList.contains('group-aria-selected:opacity-100')).toBe(true)
+  })
+
+  it('should keep the title visible and put a pin icon on the right when the tab is pinned', () => {
+    const store = new TabsStore({ tabs: [{ title: 'pinned', pinned: true }] })
+    const bar = mount(store)
+    const el = tabEl(bar, 't1') as HTMLElement
+    const title = el.querySelector('.et-tab-title') as HTMLElement
+    expect(title.hidden).toBe(false)
+    expect(title.textContent).toBe('pinned')
+
+    const pin = el.querySelector('.et-pin') as HTMLElement
+    expect(pin).not.toBeNull()
+    expect(pin.getAttribute('aria-hidden')).toBe('true')
+    expect(pin.querySelector('svg')).not.toBeNull()
+    // 图钉排在标题之后、关闭按钮之前（右侧）
+    const kids = [...el.children]
+    expect(kids.indexOf(title)).toBeLessThan(kids.indexOf(pin))
+    // hover / 聚焦时图钉让位给关闭按钮
+    expect(pin.classList.contains('group-hover:hidden')).toBe(true)
+
+    const close = el.querySelector('.et-close') as HTMLElement
+    expect(close.classList.contains('hidden')).toBe(true)
+    expect(close.classList.contains('group-hover:flex')).toBe(true)
+    expect(close.classList.contains('opacity-0')).toBe(false)
+  })
+
+  it('should keep the pin visible on hover when a pinned tab cannot be closed', () => {
+    const store = new TabsStore({ tabs: [{ title: 'pinned', pinned: true, closable: false }] })
+    const bar = mount(store)
+    const el = tabEl(bar, 't1') as HTMLElement
+    const pin = el.querySelector('.et-pin') as HTMLElement
+    expect(pin).not.toBeNull()
+    expect(pin.classList.contains('group-hover:hidden')).toBe(false)
+    expect(el.querySelector('.et-close')).toBeNull()
+  })
+
+  it('should not render a pin icon on a normal tab', () => {
+    const bar = mount(store3())
+    expect(tabEl(bar, 't1')?.querySelector('.et-pin')).toBeNull()
+  })
+
+  it('should mark the title as truncated only when it really overflows', () => {
+    const bar = mount(store3())
+    const title = tabEl(bar, 't1')?.querySelector('.et-tab-title') as HTMLElement
+    expect(title.hasAttribute('data-truncated')).toBe(false)
+
+    Object.defineProperty(title, 'clientWidth', { configurable: true, value: 40 })
+    Object.defineProperty(title, 'scrollWidth', { configurable: true, value: 120 })
+    bar.refresh()
+    expect(title.getAttribute('data-truncated')).toBe('true')
+
+    Object.defineProperty(title, 'scrollWidth', { configurable: true, value: 40 })
+    bar.refresh()
+    expect(title.hasAttribute('data-truncated')).toBe(false)
   })
 
   it('should label the close button with the tab id', () => {

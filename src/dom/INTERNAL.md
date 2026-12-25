@@ -52,8 +52,9 @@ export class EtTabBar extends HTMLElement {
     <div class="et-tab" role="tab" data-tab="t1" aria-selected="true" tabindex="0"
          data-pinned="true" data-loading="true" data-closable="false">
       <span class="et-tab-icon">…</span>
-      <span class="et-tab-title">…</span>
+      <span class="et-tab-title" [data-truncated="true"]>…</span>
       <i class="et-badge" data-tone="danger">12</i>
+      <span class="et-pin" aria-hidden="true">…</span>   <!-- 仅固定标签 -->
       <button class="et-close" type="button" aria-label="关闭 t1">…</button>
       <span class="et-progress" style="--et-progress: .62"></span>
     </div>
@@ -65,7 +66,11 @@ export class EtTabBar extends HTMLElement {
 ```
 
 - 固定标签在前，非固定标签在后，二者之间有 `.et-sep` 分隔（可选）。
-- 关闭按钮 `.et-close` 只在 `closable !== false && !pinned` 时渲染。
+- 关闭按钮 `.et-close` 在 `closable !== false` 时渲染（**固定标签也有**）：
+  普通标签靠 `opacity-0` / `group-hover:opacity-100` 显隐；固定标签平时只显示 `.et-pin`，
+  关闭按钮写 `hidden` + `group-hover:flex` / `group-focus-within:flex`，hover / 聚焦时图钉换成 ×。
+- 固定标签**照常显示标题**（固定只影响排序与批量关闭语义）。
+- 标题真的溢出时 dom 层在 `.et-tab-title` 上写 `data-truncated="true"`（样式层据此加尾部渐隐 mask）。
 - `aria-selected` 必须在激活标签上为 `"true"`，其余为 `"false"`（样式用 `aria-selected:` 变体）。
 - 标签元素必须 `touch-action: none`（Tailwind `touch-none`），否则触屏拖拽会被滚动抢走。
 
