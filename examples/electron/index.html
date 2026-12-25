@@ -25,9 +25,11 @@
       border-bottom: 1px solid var(--et-border-subtle, #dfdfe0);
       -webkit-app-region: drag;           /* 这一行可以拖动窗口（titleBarStyle: hidden） */
       user-select: none;
+      overflow: hidden; white-space: nowrap;   /* 窄窗口（拖出的新窗口）不换行 */
     }
     .host-bar .title { font-size: 13px; font-weight: 600; }
-    .host-bar .hint { font-size: 12px; color: var(--et-text-3, #5f6167); }
+    .host-bar .hint { font-size: 12px; color: var(--et-text-3, #5f6167); min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+    @media (max-width: 720px) { .host-bar .hint { display: none; } }
     .host-bar .spacer { flex: 1; }
 
     .host-tools {
@@ -43,13 +45,13 @@
     .seg { display: inline-flex; padding: 2px; border-radius: 8px; background: var(--et-chrome, #e4e5e8); -webkit-app-region: no-drag; }
     .seg button {
       border: 0; background: none; cursor: pointer; color: inherit;
-      padding: 3px 9px; border-radius: 6px; font: inherit; opacity: .7;
+      padding: 8px 12px; border-radius: 6px; font: inherit; opacity: .7;
     }
     .seg button[aria-pressed="true"] { background: var(--et-raised, #fff); opacity: 1; box-shadow: 0 1px 2px rgba(0, 0, 0, .16); }
 
     .btn {
       border: 1px solid var(--et-border, #c9c9ca); background: var(--et-raised, #fff); color: inherit;
-      border-radius: 7px; padding: 3px 9px; font: inherit; cursor: pointer;
+      border-radius: 7px; padding: 8px 12px; font: inherit; cursor: pointer;
     }
     .btn:hover { border-color: var(--et-accent, #4a63d8); }
     .btn.primary { background: var(--et-accent, #4a63d8); border-color: var(--et-accent, #4a63d8); color: var(--et-accent-ink, #fff); }
@@ -68,7 +70,7 @@
 
     .host-toast {
       position: fixed; left: 50%; bottom: 22px; transform: translateX(-50%);
-      padding: 7px 14px; border-radius: 999px; background: var(--et-text, #242529); color: var(--et-content, #fafafa);
+      padding: 8px 16px; border-radius: 999px; background: var(--et-text, #242529); color: var(--et-content, #fafafa);
       font-size: 12px; opacity: 0; transition: opacity 160ms; pointer-events: none; z-index: 99;
     }
     .host-toast.show { opacity: .92; }
